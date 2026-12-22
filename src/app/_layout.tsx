@@ -1,17 +1,24 @@
 import { useConvexAuth } from 'convex/react';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import { useEffect } from 'react';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { ThemedView } from '@/components/themed-view';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { isConvexConfigured } from '@/lib/env';
+import { loadThemePreference } from '@/lib/theme-preference';
 import { AppProviders } from '@/providers/app-providers';
 
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
+
+  // The app starts light; this switches to dark if the student chose it on an earlier visit.
+  useEffect(() => {
+    void loadThemePreference();
+  }, []);
 
   return (
     <AppProviders>

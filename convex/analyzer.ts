@@ -10,8 +10,8 @@ import {
   prettyJson,
   type ChatPick,
 } from './chatgpt';
-import { formatProfile, formatProfileLines, type StudentProfile } from './profile';
-import { searchLumaEvents, type LumaEvent } from './luma';
+import { eventTopics, formatProfile, formatProfileLines, type StudentProfile } from './profile';
+import type { LumaEvent } from './luma';
 
 const analyzedEventValidator = v.object({
   id: v.string(),
@@ -115,8 +115,23 @@ export const analyzeEvents = action({
     }
 
     const history: ActivityHistory = await ctx.runQuery(internal.activity.historyInternal, {});
-    const luma = await searchLumaEvents(user.city, user.state, [], loggedIds(history.events));
+    // Events come from our own database, refreshed on a schedule. This only fetches from Luma
+    // when this city has never been loaded or is stale.
     const profile = formatProfile(user);
+    const topics = eventTopics(profile);
+    const place: { placeSlug?: string; placeName?: string } = await ctx.runAction(
+      internal.ingest.ensureEvents,
+      { city: user.city, state: user.state, topics },
+    );
+    const stored: LumaEvent[] = place.placeSlug
+      ? await ctx.runQuery(internal.catalog.eventsForPlace, {
+          placeSlug: place.placeSlug,
+          excludeIds: [...loggedIds(history.events)],
+          topics,
+          limit: 20,
+        })
+      : [];
+    const luma = { placeName: place.placeName, placeSlug: place.placeSlug, events: stored };
     const { analysis, prompt, response } = await analyzeWithChatGPT(profile, luma, history);
     const ranked = rankEvents(luma.events, analysis);
     const createdAt = Date.now();

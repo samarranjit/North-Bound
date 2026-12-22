@@ -3,7 +3,6 @@ import { useRef } from 'react';
 import {
   ScrollView,
   StyleSheet,
-  useWindowDimensions,
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -30,7 +29,6 @@ import { api } from '@convex/_generated/api';
 
 export default function HomeScreen() {
   const colors = useJourneyColors();
-  const { height } = useWindowDimensions();
   const { isMobileWeb } = useBreakpoint();
   const { isAuthenticated } = useConvexAuth();
   const user = useQuery(api.users.current, isAuthenticated ? {} : 'skip');
@@ -124,9 +122,9 @@ export default function HomeScreen() {
         onContentSizeChange={scrollToCurrent}
         contentContainerStyle={[
           styles.scrollContent,
-          isMobileWeb && { paddingBottom: WebTabBarHeight + Spacing.six },
+          isMobileWeb && { paddingBottom: WebTabBarHeight + Spacing.three },
         ]}>
-        <SafeAreaView style={[styles.safeArea, { paddingBottom: Math.max(BottomTabInset + Spacing.six, Math.round(height * 0.38)) }]}>
+        <SafeAreaView style={styles.safeArea}>
           <View style={styles.header}>
             <ThemedText type="code" themeColor="textSecondary" style={styles.eyebrow}>
               Dashboard
@@ -178,10 +176,10 @@ const styles = StyleSheet.create({
   },
   safeArea: {
     flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
-    paddingTop: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.six,
+    paddingHorizontal: Spacing.three,
+    gap: Spacing.three,
+    paddingTop: Spacing.two,
+    paddingBottom: BottomTabInset + Spacing.three,
     maxWidth: MaxContentWidth,
     width: '100%',
     alignSelf: 'center',
@@ -210,8 +208,8 @@ const styles = StyleSheet.create({
     letterSpacing: 1.5,
   },
   progressCard: {
-    gap: Spacing.two,
+    gap: Spacing.one,
     padding: Spacing.three,
-    borderRadius: Spacing.four,
+    borderRadius: Spacing.three,
   },
 });

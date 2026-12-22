@@ -1,10 +1,12 @@
 import { type ReactNode } from 'react';
-import { Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset, MaxContentWidth, Spacing, WebTabBarHeight } from '@/constants/theme';
 import { useBreakpoint } from '@/hooks/use-breakpoint';
+import { useJourneyColors } from '@/hooks/use-journey-colors';
 import { useTheme } from '@/hooks/use-theme';
 
 export function PlannerFrame({ children }: { children: ReactNode }) {
@@ -25,7 +27,7 @@ export function PlannerFrame({ children }: { children: ReactNode }) {
       paddingBottom: insets.bottom,
     },
     web: {
-      paddingBottom: isMobileWeb ? WebTabBarHeight + Spacing.six : Spacing.four,
+      paddingBottom: isMobileWeb ? WebTabBarHeight + Spacing.four : Spacing.four,
     },
   });
 
@@ -56,8 +58,39 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   body: {
-    gap: Spacing.three,
-    paddingHorizontal: Spacing.four,
-    paddingBottom: Spacing.five,
+    gap: Spacing.two,
+    paddingHorizontal: Spacing.three,
+    paddingBottom: Spacing.three,
+  },
+  refresh: {
+    alignSelf: 'flex-end',
+    paddingVertical: Spacing.half,
+    paddingHorizontal: Spacing.two,
   },
 });
+
+/** A small right-aligned "Refresh" link, so it costs one short line instead of a full button. */
+export function RefreshButton({
+  busy,
+  label,
+  onPress,
+}: {
+  busy: boolean;
+  label: string;
+  onPress: () => void;
+}) {
+  const colors = useJourneyColors();
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      disabled={busy}
+      onPress={onPress}
+      style={({ pressed }) => [styles.refresh, (pressed || busy) && { opacity: 0.6 }]}>
+      <ThemedText type="smallBold" style={{ color: colors.accent }}>
+        {busy ? 'Finding…' : 'Refresh'}
+      </ThemedText>
+    </Pressable>
+  );
+}

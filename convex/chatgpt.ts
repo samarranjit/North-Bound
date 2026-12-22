@@ -1,5 +1,3 @@
-import { getServiceToken } from 'convex/server';
-
 export type ChatMessage = { role: 'system' | 'user'; content: string };
 
 export type ChatPick = {
@@ -9,31 +7,34 @@ export type ChatPick = {
   fit: 'high' | 'medium' | 'low';
 };
 
+/**
+ * Long enough for a cold model load (about 134 s measured); the keep-warm timer on the server
+ * normally keeps it loaded so replies are much faster.
+ */
+const LOCAL_TIMEOUT_MS = 170_000;
+
+/**
+ * Asks the self-hosted model (Ollama behind the token gate on the lab server) and nothing else.
+ * Needs LLM_BASE_URL and LLM_API_KEY on the Convex deployment; LLM_MODEL is optional.
+ * Callers already return a usable non-AI result when this throws.
+ */
 export async function completeChat(messages: ChatMessage[], temperature = 0.4) {
-  try {
-    const token = await getServiceToken('ai-gateway');
-    return await requestChatCompletion(
-      'https://ai-gateway.convex.dev/v1/chat/completions',
-      token,
-      'openai/gpt-4o-mini',
-      messages,
-      temperature,
-    );
-  } catch {
-    const apiKey = process.env.OPENAI_API_KEY;
-    if (!apiKey) {
-      throw new Error(
-        'Add OPENAI_API_KEY with npx convex env set OPENAI_API_KEY, or enable the Convex AI Gateway.',
-      );
-    }
-    return await requestChatCompletion(
-      'https://api.openai.com/v1/chat/completions',
-      apiKey,
-      'gpt-4o-mini',
-      messages,
-      temperature,
+  const baseUrl = process.env.LLM_BASE_URL?.trim().replace(/\/+$/, '');
+  const apiKey = process.env.LLM_API_KEY?.trim();
+  if (!baseUrl || !apiKey) {
+    throw new Error(
+      'Set LLM_BASE_URL and LLM_API_KEY with npx convex env set to enable recommendations.',
     );
   }
+
+  return await requestChatCompletion(
+    `${baseUrl}/v1/chat/completions`,
+    apiKey,
+    process.env.LLM_MODEL?.trim() || 'gemma4:26b',
+    messages,
+    temperature,
+    LOCAL_TIMEOUT_MS,
+  );
 }
 
 export function prettyJson(content: string) {
@@ -114,26 +115,39 @@ async function requestChatCompletion(
   model: string,
   messages: ChatMessage[],
   temperature: number,
+  timeoutMs?: number,
 ) {
-  const response = await fetch(endpoint, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      model,
-      temperature,
-      response_format: { type: 'json_object' },
-      messages,
-    }),
-  });
+  const controller = new AbortController();
+  const timer = timeoutMs ? setTimeout(() => controller.abort(), timeoutMs) : undefined;
 
-  if (!response.ok) {
-    throw new Error(`ChatGPT request failed (${response.status})`);
+  let payload: unknown;
+  try {
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model,
+        temperature,
+        response_format: { type: 'json_object' },
+        messages,
+      }),
+      signal: controller.signal,
+    });
+
+    if (!response.ok) {
+      throw new Error(`ChatGPT request failed (${response.status})`);
+    }
+
+    payload = await response.json();
+  } finally {
+    if (timer) {
+      clearTimeout(timer);
+    }
   }
 
-  const payload: unknown = await response.json();
   const content = readChatContent(payload);
   if (!content) {
     throw new Error('ChatGPT returned an empty response');

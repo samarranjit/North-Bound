@@ -3,10 +3,9 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
 import { AppTextField } from '@/components/ui/app-text-field';
 import { ENTER_OWN_VALUE, MAX_INTEREST_LENGTH, type InterestOption } from '@/constants/onboarding';
-import { Spacing } from '@/constants/theme';
+import { useJourneyColors } from '@/hooks/use-journey-colors';
 import { useTheme } from '@/hooks/use-theme';
 
 type AppSelectProps = {
@@ -33,6 +32,7 @@ export function AppSelect({
   onCustomChange,
 }: AppSelectProps) {
   const theme = useTheme();
+  const colors = useJourneyColors();
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState('');
   const isCustom = allowCustom && value === ENTER_OWN_VALUE;
@@ -55,26 +55,27 @@ export function AppSelect({
         accessibilityRole="button"
         accessibilityLabel={selectedLabel ?? placeholder}
         onPress={() => setIsOpen((current) => !current)}
-        style={({ pressed }) => pressed && styles.pressed}>
-        <ThemedView type="backgroundSelected" style={styles.trigger}>
-          <ThemedText type="small" themeColor={selectedLabel ? 'text' : 'textSecondary'}>
-            {selectedLabel ?? placeholder}
-          </ThemedText>
-          <SymbolView
-            name={{ ios: 'chevron.down', android: 'expand_more', web: 'expand_more' }}
-            size={16}
-            tintColor={theme.textSecondary}
-            style={{ transform: [{ rotate: isOpen ? '180deg' : '0deg' }] }}
-          />
-        </ThemedView>
+        style={({ pressed }) => [
+          styles.trigger,
+          {
+            backgroundColor: theme.background,
+            borderColor: isOpen ? colors.accent : colors.track,
+          },
+          pressed && styles.pressed,
+        ]}>
+        <ThemedText style={styles.triggerText} themeColor={selectedLabel ? 'text' : 'textSecondary'}>
+          {selectedLabel ?? placeholder}
+        </ThemedText>
+        <SymbolView
+          name={{ ios: 'chevron.down', android: 'expand_more', web: 'expand_more' }}
+          size={14}
+          tintColor={theme.textSecondary}
+          style={{ transform: [{ rotate: isOpen ? '180deg' : '0deg' }] }}
+        />
       </Pressable>
 
       {isOpen ? (
-        <ThemedView type="backgroundElement" style={styles.menu}>
-          <ScrollView
-            keyboardShouldPersistTaps="handled"
-            nestedScrollEnabled
-            style={styles.menuScroll}>
+        <View style={[styles.menu, { backgroundColor: theme.background, borderColor: colors.track }]}>
           {searchable ? (
             <View style={styles.search}>
               <AppTextField
@@ -82,46 +83,25 @@ export function AppSelect({
                 autoCorrect={false}
                 onChangeText={setQuery}
                 placeholder="Search"
+                style={styles.searchInput}
                 value={query}
               />
             </View>
           ) : null}
-          {filtered.map((option) => {
-            const selected = value === option.value;
-            return (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={option.label}
+          <ScrollView keyboardShouldPersistTaps="handled" nestedScrollEnabled style={styles.menuScroll}>
+            {filtered.map((option) => (
+              <Option
                 key={option.value}
+                label={option.label}
+                selected={value === option.value}
                 onPress={() => select(option.value)}
-                style={({ pressed }) => pressed && styles.pressed}>
-                <ThemedView
-                  type={selected ? 'backgroundSelected' : 'backgroundElement'}
-                  style={styles.option}>
-                  <ThemedText type="smallBold" themeColor={selected ? 'text' : 'textSecondary'}>
-                    {option.label}
-                  </ThemedText>
-                </ThemedView>
-              </Pressable>
-            );
-          })}
-          {allowCustom ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Enter your own"
-              onPress={() => select(ENTER_OWN_VALUE)}
-              style={({ pressed }) => pressed && styles.pressed}>
-              <ThemedView
-                type={isCustom ? 'backgroundSelected' : 'backgroundElement'}
-                style={styles.option}>
-                <ThemedText type="smallBold" themeColor={isCustom ? 'text' : 'textSecondary'}>
-                  Enter your own
-                </ThemedText>
-              </ThemedView>
-            </Pressable>
-          ) : null}
+              />
+            ))}
+            {allowCustom ? (
+              <Option label="Enter your own" selected={isCustom} onPress={() => select(ENTER_OWN_VALUE)} />
+            ) : null}
           </ScrollView>
-        </ThemedView>
+        </View>
       ) : null}
 
       {isCustom ? (
@@ -137,33 +117,73 @@ export function AppSelect({
   );
 }
 
+function Option({
+  label,
+  selected,
+  onPress,
+}: {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  const colors = useJourneyColors();
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.option,
+        selected && { backgroundColor: colors.accentSoft },
+        pressed && styles.pressed,
+      ]}>
+      <ThemedText
+        type={selected ? 'smallBold' : 'small'}
+        style={selected ? { color: colors.accent } : undefined}>
+        {label}
+      </ThemedText>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   container: {
-    gap: Spacing.two,
+    gap: 10,
   },
   trigger: {
-    minHeight: 40,
-    borderRadius: Spacing.three,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.one,
+    height: 52,
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 16,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: Spacing.two,
+    gap: 8,
+  },
+  triggerText: {
+    flex: 1,
+    fontSize: 16,
   },
   menu: {
-    borderRadius: Spacing.three,
+    borderRadius: 14,
+    borderWidth: 1,
     overflow: 'hidden',
   },
   menuScroll: {
-    maxHeight: 160,
+    maxHeight: 220,
   },
   search: {
-    padding: Spacing.two,
+    padding: 8,
+  },
+  searchInput: {
+    height: 44,
+    borderRadius: 10,
   },
   option: {
-    paddingVertical: Spacing.two,
-    paddingHorizontal: Spacing.three,
+    minHeight: 46,
+    paddingHorizontal: 16,
+    justifyContent: 'center',
   },
   pressed: {
     opacity: 0.7,

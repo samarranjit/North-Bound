@@ -11,7 +11,7 @@ import {
   prettyJson,
   type ChatPick,
 } from './chatgpt';
-import { searchInternshipListings, type InternshipListing } from './jobs';
+import type { InternshipListing } from './internshipSources';
 import { formatProfile, formatProfileLines, type FormattedProfile, type StudentProfile } from './profile';
 
 const listingValidator = v.object({
@@ -22,6 +22,7 @@ const listingValidator = v.object({
   location: v.optional(v.string()),
   category: v.optional(v.string()),
   publishedAt: v.optional(v.string()),
+  source: v.optional(v.string()),
   reason: v.optional(v.string()),
   fit: v.optional(v.union(v.literal('high'), v.literal('medium'), v.literal('low'))),
 });
@@ -99,16 +100,21 @@ export const recommendInternship = action({
 
     const history: ActivityHistory = await ctx.runQuery(internal.activity.historyInternal, {});
     const profile = formatProfile(user);
-    const completedInternshipIds = loggedIds(history.internships);
-    const catalog: InternshipListing[] = (
-      await searchInternshipListings({
+    // Postings come from our own database, refreshed daily from several free sources. This only
+    // fetches them when they were never loaded or are over a day old.
+    await ctx.runAction(internal.ingest.ensureInternships, {});
+    const catalog: InternshipListing[] = await ctx.runQuery(
+      internal.catalog.internshipCandidates,
+      {
         roleInterest: user.roleInterest,
         industryInterest: user.industryInterest,
         preferredCompany: user.preferredCompany,
         city: user.city,
         state: user.state,
-      })
-    ).filter((listing) => !completedInternshipIds.has(listing.id));
+        excludeIds: [...loggedIds(history.internships)],
+        limit: 20,
+      },
+    );
     const { title, summary, picks, prompt, response } = await recommendWithChatGPT(
       profile,
       catalog,

@@ -1,7 +1,7 @@
 import { useAction, useConvexAuth, useQuery } from 'convex/react';
 
 import { ListingCard } from '@/components/planner-cards';
-import { PlannerFrame } from '@/components/planner-frame';
+import { PlannerFrame, RefreshButton } from '@/components/planner-frame';
 import { ThemedText } from '@/components/themed-text';
 import { useCompletedItems } from '@/hooks/use-completed-items';
 import { usePlannerLoad } from '@/hooks/use-planner-load';
@@ -13,9 +13,10 @@ export default function WeeklyInternshipsScreen() {
   const latest = useQuery(api.internships.latest, isAuthenticated ? {} : 'skip');
   const recommendInternship = useAction(api.internships.recommendInternship);
   const { completedIds, setItemCompleted } = useCompletedItems('internship');
-  const { busy, error } = usePlannerLoad({
+  const { busy, error, refresh } = usePlannerLoad({
     ready: Boolean(isAuthenticated && user),
     hasLatest: latest === undefined ? undefined : latest !== null,
+    createdAt: latest?.createdAt,
     load: () => recommendInternship({}),
     fallbackError: 'Could not update internships',
   });
@@ -29,20 +30,24 @@ export default function WeeklyInternshipsScreen() {
         </ThemedText>
       ) : (
         <>
+          <RefreshButton busy={busy} label="Refresh internships" onPress={refresh} />
+
           {error ? (
             <ThemedText type="small" themeColor="textSecondary">
               {error}
             </ThemedText>
           ) : null}
 
-          {busy || latest === undefined ? (
+          {latest === undefined ? (
             <ThemedText type="small" themeColor="textSecondary">
-              Finding internships…
+              Loading internships…
             </ThemedText>
           ) : listings.length === 0 ? (
-            <ThemedText type="small" themeColor="textSecondary">
-              No internship listings this week.
-            </ThemedText>
+            busy ? null : (
+              <ThemedText type="small" themeColor="textSecondary">
+                No internship listings this week.
+              </ThemedText>
+            )
           ) : (
             listings.map((listing) => (
               <ListingCard

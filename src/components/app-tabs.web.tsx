@@ -7,7 +7,7 @@ import {
   TabListProps,
 } from 'expo-router/ui';
 import { SymbolView } from 'expo-symbols';
-import { Pressable, useColorScheme, View, StyleSheet } from 'react-native';
+import { Pressable, View, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ExternalLink } from './external-link';
@@ -17,6 +17,7 @@ import { ThemedView } from './themed-view';
 import { APP_NAME } from '@/constants/app';
 import { Colors, MaxContentWidth, Spacing, WebTabBarHeight } from '@/constants/theme';
 import { useBreakpoint } from '@/hooks/use-breakpoint';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 
 const TAB_ICONS = {
   home: { ios: 'map', web: 'map' },
@@ -64,7 +65,7 @@ export function TabButton({
   ...props
 }: TabTriggerSlotProps & { icon: TabIconName; iconOnly?: boolean }) {
   const scheme = useColorScheme();
-  const colors = Colors[scheme === 'unspecified' ? 'light' : scheme];
+  const colors = Colors[scheme];
   const label = typeof children === 'string' ? children : undefined;
 
   return (
@@ -98,7 +99,7 @@ type CustomTabListProps = TabListProps & {
 
 export function CustomTabList({ placement, ...props }: CustomTabListProps) {
   const scheme = useColorScheme();
-  const colors = Colors[scheme === 'unspecified' ? 'light' : scheme];
+  const colors = Colors[scheme];
   const insets = useSafeAreaInsets();
   const isDesktop = placement === 'top';
 

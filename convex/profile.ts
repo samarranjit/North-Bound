@@ -129,6 +129,32 @@ export function formatProfileLines(profile: FormattedProfile) {
   ];
 }
 
+/** The YouTube searches a student's profile maps to. Also the keys their courses are stored under. */
+export function courseQueries(profile: FormattedProfile) {
+  const queries = [`${profile.role} ${profile.industry} course`, `${profile.role} full course`];
+  if (profile.preferredCompany !== 'Unknown') {
+    queries.push(`${profile.preferredCompany} ${profile.role} course`);
+  }
+  return [...new Set(queries.map(normalizeQuery))];
+}
+
+export function normalizeQuery(query: string) {
+  return query.trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+/** What to search Luma for beyond the city's general feed: the student's role, field and dream company. */
+export function eventTopics(profile: FormattedProfile) {
+  const topics = [profile.role, profile.industry, profile.preferredCompany]
+    .filter((topic) => topic && topic !== 'Unknown')
+    .map(normalizeQuery);
+  return [...new Set(topics)];
+}
+
+/** Stable key for a city and state, used to remember which Luma place they resolve to. */
+export function locationKey(city: string, state: string) {
+  return normalizeQuery(`${city}|${state}`);
+}
+
 function labelFor(labels: Record<string, string>, value: string | undefined) {
   if (!value) {
     return undefined;

@@ -86,6 +86,12 @@ export const Spacing = {
 } as const;
 
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
-export const MaxContentWidth = 800;
-export const DesktopBreakpoint = 768;
+/** The app is designed for phones, so wide browsers get a centered phone-width column. */
+export const MaxContentWidth = 520;
+/**
+ * Width at which the web app would switch to a desktop layout. It is set out of reach on
+ * purpose: every browser width gets the phone layout and the bottom tab bar. Lower it to
+ * bring a desktop layout back.
+ */
+export const DesktopBreakpoint = 100_000;
 export const WebTabBarHeight = 56;

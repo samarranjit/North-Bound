@@ -3,7 +3,7 @@
     "name": "North Bound",
     "slug": "cursor-aitx-hackathon",
     "version": "1.0.0",
-    "orientation": "default",
+    "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "cursoraitxhackathon",
     "userInterfaceStyle": "automatic",

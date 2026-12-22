@@ -10,14 +10,18 @@
 
 import type * as activity from "../activity.js";
 import type * as analyzer from "../analyzer.js";
+import type * as catalog from "../catalog.js";
 import type * as chatgpt from "../chatgpt.js";
 import type * as courses from "../courses.js";
+import type * as crons from "../crons.js";
+import type * as ingest from "../ingest.js";
+import type * as internshipSources from "../internshipSources.js";
 import type * as internships from "../internships.js";
-import type * as jobs from "../jobs.js";
 import type * as journey from "../journey.js";
 import type * as luma from "../luma.js";
 import type * as profile from "../profile.js";
 import type * as status from "../status.js";
+import type * as usStates from "../usStates.js";
 import type * as users from "../users.js";
 import type * as youtube from "../youtube.js";
 
@@ -30,14 +34,18 @@ import type {
 declare const fullApi: ApiFromModules<{
   activity: typeof activity;
   analyzer: typeof analyzer;
+  catalog: typeof catalog;
   chatgpt: typeof chatgpt;
   courses: typeof courses;
+  crons: typeof crons;
+  ingest: typeof ingest;
+  internshipSources: typeof internshipSources;
   internships: typeof internships;
-  jobs: typeof jobs;
   journey: typeof journey;
   luma: typeof luma;
   profile: typeof profile;
   status: typeof status;
+  usStates: typeof usStates;
   users: typeof users;
   youtube: typeof youtube;
 }>;

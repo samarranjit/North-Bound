@@ -1,7 +1,7 @@
 import { useAction, useConvexAuth, useQuery } from 'convex/react';
 
 import { EventCard } from '@/components/planner-cards';
-import { PlannerFrame } from '@/components/planner-frame';
+import { PlannerFrame, RefreshButton } from '@/components/planner-frame';
 import { ThemedText } from '@/components/themed-text';
 import { useCompletedItems } from '@/hooks/use-completed-items';
 import { usePlannerLoad } from '@/hooks/use-planner-load';
@@ -13,9 +13,10 @@ export default function WeeklyEventsScreen() {
   const latest = useQuery(api.analyzer.latest, isAuthenticated ? {} : 'skip');
   const analyzeEvents = useAction(api.analyzer.analyzeEvents);
   const { completedIds, setItemCompleted } = useCompletedItems('event');
-  const { busy, error } = usePlannerLoad({
+  const { busy, error, refresh } = usePlannerLoad({
     ready: Boolean(isAuthenticated && user),
     hasLatest: latest === undefined ? undefined : latest !== null,
+    createdAt: latest?.createdAt,
     load: () => analyzeEvents({}),
     fallbackError: 'Could not update events',
   });
@@ -28,18 +29,24 @@ export default function WeeklyEventsScreen() {
         </ThemedText>
       ) : (
         <>
+          <RefreshButton busy={busy} label="Refresh events" onPress={refresh} />
+
           {error ? (
             <ThemedText type="small" themeColor="textSecondary">
               {error}
             </ThemedText>
-          ) : busy || latest === undefined ? (
+          ) : null}
+
+          {latest === undefined ? (
             <ThemedText type="small" themeColor="textSecondary">
-              Finding events…
+              Loading events…
             </ThemedText>
           ) : latest === null || latest.events.length === 0 ? (
-            <ThemedText type="small" themeColor="textSecondary">
-              No nearby events this week.
-            </ThemedText>
+            busy ? null : (
+              <ThemedText type="small" themeColor="textSecondary">
+                No nearby events this week.
+              </ThemedText>
+            )
           ) : (
             latest.events.map((event) => (
               <EventCard

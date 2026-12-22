@@ -104,7 +104,7 @@ export async function searchLumaEvents(
 
   const nearby = await fetchLumaEvents(slug);
   const matched: LumaEvent[] = [];
-  for (const query of queries.slice(0, 3)) {
+  for (const query of queries.slice(0, 8)) {
     const trimmed = query.trim();
     if (!trimmed) {
       continue;
@@ -122,7 +122,7 @@ export async function searchLumaEvents(
   return {
     placeName: place?.name,
     placeSlug: slug,
-    events: [...byId.values()].slice(0, 12),
+    events: [...byId.values()].slice(0, 40),
   };
 }
 

@@ -1,7 +1,7 @@
 import { useAction, useConvexAuth, useQuery } from 'convex/react';
 
 import { CourseCard } from '@/components/planner-cards';
-import { PlannerFrame } from '@/components/planner-frame';
+import { PlannerFrame, RefreshButton } from '@/components/planner-frame';
 import { ThemedText } from '@/components/themed-text';
 import { useCompletedItems } from '@/hooks/use-completed-items';
 import { usePlannerLoad } from '@/hooks/use-planner-load';
@@ -13,9 +13,10 @@ export default function WeeklyCoursesScreen() {
   const latest = useQuery(api.courses.latest, isAuthenticated ? {} : 'skip');
   const analyzeCourses = useAction(api.courses.analyzeCourses);
   const { completedIds, setItemCompleted } = useCompletedItems('course');
-  const { busy, error } = usePlannerLoad({
+  const { busy, error, refresh } = usePlannerLoad({
     ready: Boolean(isAuthenticated && user),
     hasLatest: latest === undefined ? undefined : latest !== null,
+    createdAt: latest?.createdAt,
     load: () => analyzeCourses({}),
     fallbackError: 'Could not update courses',
   });
@@ -28,20 +29,24 @@ export default function WeeklyCoursesScreen() {
         </ThemedText>
       ) : (
         <>
+          <RefreshButton busy={busy} label="Refresh courses" onPress={refresh} />
+
           {error ? (
             <ThemedText type="small" themeColor="textSecondary">
               {error}
             </ThemedText>
           ) : null}
 
-          {busy || latest === undefined ? (
+          {latest === undefined ? (
             <ThemedText type="small" themeColor="textSecondary">
-              Finding courses…
+              Loading courses…
             </ThemedText>
           ) : latest === null || latest.courses.length === 0 ? (
-            <ThemedText type="small" themeColor="textSecondary">
-              No course picks this week.
-            </ThemedText>
+            busy ? null : (
+              <ThemedText type="small" themeColor="textSecondary">
+                No course picks this week.
+              </ThemedText>
+            )
           ) : (
             latest.courses.map((course) => (
               <CourseCard

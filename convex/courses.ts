@@ -10,8 +10,14 @@ import {
   prettyJson,
   type ChatPick,
 } from './chatgpt';
-import { formatProfile, formatProfileLines, type FormattedProfile, type StudentProfile } from './profile';
-import { searchYoutubeCourses, type YoutubeCourse } from './youtube';
+import {
+  courseQueries,
+  formatProfile,
+  formatProfileLines,
+  type FormattedProfile,
+  type StudentProfile,
+} from './profile';
+import type { YoutubeCourse } from './youtube';
 
 const analyzedCourseValidator = v.object({
   id: v.string(),
@@ -91,7 +97,15 @@ export const analyzeCourses = action({
 
     const history: ActivityHistory = await ctx.runQuery(internal.activity.historyInternal, {});
     const profile = formatProfile(user);
-    const catalog = await searchYoutubeCourses(courseQueries(profile), loggedIds(history.courses));
+    // Courses come from our own database, refreshed on a schedule. This only searches YouTube
+    // when these searches have never been loaded or are stale.
+    const queries = courseQueries(profile);
+    await ctx.runAction(internal.ingest.ensureCourses, { queries });
+    const catalog: YoutubeCourse[] = await ctx.runQuery(internal.catalog.coursesForQueries, {
+      queries,
+      excludeIds: [...loggedIds(history.courses)],
+      limit: 20,
+    });
     const { analysis, prompt, response } = await analyzeWithChatGPT(profile, catalog, history);
     const ranked = rankCourses(catalog, analysis.picks);
     const createdAt = Date.now();
@@ -112,14 +126,6 @@ type ChatAnalysis = {
   summary: string;
   picks: ChatPick[];
 };
-
-function courseQueries(profile: FormattedProfile) {
-  const queries = [`${profile.role} ${profile.industry} course`, `${profile.role} full course`];
-  if (profile.preferredCompany !== 'Unknown') {
-    queries.push(`${profile.preferredCompany} ${profile.role} course`);
-  }
-  return queries;
-}
 
 async function analyzeWithChatGPT(
   profile: FormattedProfile,

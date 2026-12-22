@@ -9,7 +9,7 @@ import { useJourneyColors } from '@/hooks/use-journey-colors';
 import { useTheme } from '@/hooks/use-theme';
 
 /** Vertical distance between the centers of two consecutive stops. */
-const ROW_HEIGHT = 168;
+const ROW_HEIGHT = 116;
 /** Every stop's center sits this far below its row's top, so nodes of different sizes align. */
 const CENTER_Y = 42;
 const LINE = 4;
@@ -319,7 +319,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.one,
     paddingHorizontal: Spacing.three,
-    marginBottom: Spacing.five,
+    marginBottom: Spacing.three,
   },
   eyebrow: {
     textTransform: 'uppercase',

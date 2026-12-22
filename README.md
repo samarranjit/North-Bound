@@ -15,7 +15,7 @@ cp .env.example .env.local
 
 Fill `EXPO_PUBLIC_PRIVY_APP_ID` and `EXPO_PUBLIC_PRIVY_CLIENT_ID` in `.env.local` (see [Reproduce the demo](#reproduce-the-demo)).
 
-In the Privy dashboard, enable **Email**, **SMS**, **Google**, and **Twitter**. Allow `http://localhost:8081` for web. For native, add an app client, allow the `cursoraitxhackathon` scheme, and for Expo Go add `host.exp.Exponent`.
+In the Privy dashboard, enable **Email**, **SMS**, **Google**, and **Twitter**. Allow `http://localhost:8081` for web. For native, add an app client, allow the `cursoraitxhackathon` scheme, allow the app identifiers `com.aitx.hackathon` (and for Expo Go `host.exp.Exponent`). The web app does not use the Client ID.
 
 Start Convex, then copy the Privy app ID onto the deployment:
 
@@ -40,8 +40,8 @@ Other scripts: `npm run ios`, `npm run android`, `npm run export:web` (static we
 | Client | Expo 57, Expo Router, React Native 0.86 / React 19 |
 | Auth | Privy (email, SMS, Google, Twitter) |
 | Backend | Convex (queries, mutations, actions, schema) |
-| Ranking | GPT-4o-mini via Convex AI Gateway, or `OPENAI_API_KEY` |
-| Live catalogs | [Luma](https://lu.ma) events, YouTube courses, [The Muse](https://www.themuse.com/developers/api/v2) jobs |
+| Ranking | Self-hosted model (Ollama behind a token-protected gate), set with `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` |
+| Catalog | Events, courses and internships stored in Convex and refreshed on a schedule from [Luma](https://lu.ma), YouTube, the SimplifyJobs list, [coawp](https://coawp.com) and company job boards |
 | Resume | Profile + activity log, printable PDF (`expo-print`) |
 
 ```mermaid
@@ -52,8 +52,8 @@ flowchart LR
   convex[Convex]
   luma[Luma Discover]
   yt[YouTube]
-  muse[The Muse Jobs]
-  llm[GPT-4o-mini]
+  jobs[Internship sources<br/>Simplify / coawp / job boards]
+  llm[Self-hosted model]
 
   student --> expo
   expo --> privy
@@ -61,7 +61,7 @@ flowchart LR
   privy -.->|ES256 JWT| convex
   convex --> luma
   convex --> yt
-  convex --> muse
+  convex --> jobs
   convex --> llm
 ```
 
@@ -70,7 +70,7 @@ flowchart LR
 1. Sign in with Privy. Convex verifies the JWT (`convex/auth.config.ts`) and upserts the user (`convex/users.ts`).
 2. Onboarding stores school, year, location, birthday, industry, role, preferred company, and skills.
 3. Home builds a graduation journey from that profile (LLM internship titles when available).
-4. Weekly planner fetches live events, YouTube courses, and Muse listings, then ranks them with GPT against the profile and activity log.
+4. Scheduled jobs keep events, YouTube courses and internships in Convex tables. Weekly planner reads from them (fetching only what a new city or role is missing), then ranks the best candidates with the model against the profile and activity log.
 5. Completing an item writes `activityLog`. The next analysis skips those IDs and uses the log as prompt context.
 6. Profile turns logged events, courses, and internships into a resume PDF.
 
@@ -89,8 +89,10 @@ EXPO_PUBLIC_PRIVY_CLIENT_ID=client-xxxxxxxx
 # Convex deployment (set with npx convex env set, not only .env.local)
 PRIVY_APP_ID=clxxxxxxxx
 
-# Optional if Convex AI Gateway is not enabled
-OPENAI_API_KEY=sk-...
+# Self-hosted model (set on the Convex deployment)
+LLM_BASE_URL=https://<your-model-gate>
+LLM_API_KEY=<gate-token>
+LLM_MODEL=gemma4:26b   # optional, this is the default
 
 # Optional; without it, course search uses YouTube's public search API
 YOUTUBE_API_KEY=
@@ -100,11 +102,12 @@ Set secrets on Convex (they never go to Vercel):
 
 ```bash
 npx convex env set PRIVY_APP_ID <same-as-EXPO_PUBLIC_PRIVY_APP_ID>
-npx convex env set OPENAI_API_KEY <your-openai-key>   # if gateway is off
+npx convex env set LLM_BASE_URL <https-address-of-the-model-gate>
+npx convex env set LLM_API_KEY <gate-token>
 npx convex env set YOUTUBE_API_KEY <youtube-data-api-key>  # optional
 ```
 
-`PRIVY_APP_ID` is required. ChatGPT needs either the Convex AI Gateway or `OPENAI_API_KEY`. Luma and The Muse are public HTTP APIs and do not need keys.
+`PRIVY_APP_ID`, `LLM_BASE_URL` and `LLM_API_KEY` are required. Luma, SimplifyJobs, coawp and the job boards are public and need no keys. After a fresh deploy, fill the catalog once with `npx convex run ingest:refreshInternships` (add `--prod` for production); scheduled jobs keep it current after that.
 
 ### Production web (Vercel)
 
@@ -127,20 +130,22 @@ Use a fresh account so onboarding runs.
 5. Mark an event attended and a course completed. Refresh recommendations: logged items should drop out, and the prompt should mention prior activity.
 6. Open **Profile**, check standing / this week, then export or print the resume PDF.
 
-If events are empty, try a mapped hub city (Austin, San Francisco, NYC, Boston, Chicago). If ranking fails, confirm the AI Gateway or `OPENAI_API_KEY`. If internships look like full-time jobs, that is Muse’s public job catalog, not an intern-only feed.
+If events are empty, try a mapped hub city (Austin, San Francisco, NYC, Boston, Chicago). If ranking fails, confirm `LLM_BASE_URL` and `LLM_API_KEY` and that the model server is reachable; the planner still shows unranked results. If a field has few internships, that field has few postings in the free sources (see limitations).
 
 ## Datasets and synthetic data
 
-This repo does **not** ship a training dataset or scraped dump. Recommendations are live API results plus an LLM ranker.
+This repo does **not** ship a training dataset or scraped dump. Recommendations are candidates fetched from public sources into Convex tables on a schedule, ranked by a self-hosted LLM.
 
 | Source | What it is | Provenance |
 | --- | --- | --- |
-| Luma Discover | Public events near the student’s city | Unofficial `api.luma.com/discover` endpoints used at request time (`convex/luma.ts`). City names map onto Luma hub slugs (e.g. Berkeley → SF). |
+| Luma Discover | Public events near the student’s city | Unofficial `api.luma.com/discover` endpoints, fetched by scheduled jobs and also searched by each student's role, field and company (`convex/luma.ts`, `convex/ingest.ts`). City names map onto Luma hub slugs (e.g. Berkeley → SF). |
 | YouTube | Playlists and long videos as “courses” | Official YouTube Data API v3 when `YOUTUBE_API_KEY` is set; otherwise YouTube’s public Innertube search (`convex/youtube.ts`). Short videos are filtered out. |
-| The Muse | Job listings used as internship candidates | Public [Muse Jobs API v2](https://www.themuse.com/developers/api/v2) (`convex/jobs.ts`). Role/industry map onto Muse categories. |
-| GPT-4o-mini | Rank, summarize, name yearly internship titles | Convex AI Gateway (`openai/gpt-4o-mini`) or OpenAI Chat Completions. Outputs are stored per user in `eventAnalyses`, `courseAnalyses`, `internshipAnalyses`, `journeyPlans`. |
+| SimplifyJobs | Community-maintained Summer 2027 internship list (tech) | Public `listings.json` in the SimplifyJobs GitHub repo (`convex/internshipSources.ts`). The repo shows no licence; cards credit "via Simplify". |
+| coawp | Internships and co-ops in every field | Public MCP server at coawp.com/mcp (no sign-in), about 80 requests a day. Cards credit "via coawp". No licence page was found, so confirm with them before a public launch. |
+| Company job boards | Intern-titled postings | Public Greenhouse, Lever and Ashby board APIs for a curated company list (`BOARDS` in `convex/internshipSources.ts`). |
+| Self-hosted model | Rank, summarize, name yearly internship titles | Ollama (default `gemma4:26b`) behind a token gate, called from `convex/chatgpt.ts`. Outputs are stored per user in `eventAnalyses`, `courseAnalyses`, `internshipAnalyses`, `journeyPlans`. |
 | Onboarding catalogs | Industries, roles, companies, city/state tree | Hand-authored lists in `src/constants/onboarding.ts` and `src/constants/locations.ts` (not scraped). Students can enter custom values. |
-| Journey title presets | Fallback intern titles by role/year | Hand-authored in `src/constants/journey.ts`; used when ChatGPT is unavailable. |
+| Journey title presets | Fallback intern titles by role/year | Hand-authored in `src/constants/journey.ts`; used when the model is unavailable. |
 | Student data | Profile + activity log | Created in-app. No seed users. |
 
 No synthetic resumes, fake events, or fixture job boards are committed.
@@ -151,7 +156,8 @@ No synthetic resumes, fake events, or fixture job boards are committed.
 
 - Events depend on Luma coverage and a coarse city→hub map; many college towns fold into a nearby metro.
 - “Courses” are public YouTube playlists/videos, not registrar or Coursera catalogs.
-- Muse listings are general jobs, not a dedicated internship API, so senior roles can appear.
+- Internship coverage depends on the free sources: strong for tech, thinner for other fields, and big programs that use their own application sites (for example McKinsey or Goldman) are mostly absent.
+- Luma is community and startup heavy, so some cities have few non-tech events.
 - YouTube without an API key uses an unofficial public search client that can break.
 - Each planner category keeps one latest analysis per user (refresh replaces it). The activity log is the durable history.
 - Resume is assembled from logged items and profile fields, not a full employment history.
@@ -165,5 +171,5 @@ No synthetic resumes, fake events, or fixture job boards are committed.
 - Multi-week planner with deadlines, reminders, and application tracking.
 - Richer resume export (projects, coursework, school transcripts) and shareable public profile.
 - Better geo matching for events beyond Luma hubs.
-- Caching and rate-limit handling for Luma, YouTube, and Muse.
+- Rate-limit handling for Luma, YouTube and coawp, and more company boards.
 - Native-polish pass (Expo Go vs store builds) and production observability.

@@ -1,7 +1,7 @@
 import { useConvexAuth, useMutation, useQuery } from 'convex/react';
 import { Redirect, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppButton } from '@/components/ui/app-button';
@@ -29,6 +29,9 @@ import {
 } from '@/constants/onboarding';
 import { COUNTRIES, citiesFor, hasLocationCatalog, statesForCountry } from '@/constants/locations';
 import { APP_NAME } from '@/constants/app';
+import { useAppAuth } from '@/hooks/use-app-auth';
+import { useJourneyColors } from '@/hooks/use-journey-colors';
+import { useTheme } from '@/hooks/use-theme';
 import { Fonts, Spacing } from '@/constants/theme';
 import { api } from '@convex/_generated/api';
 
@@ -46,6 +49,8 @@ const STEPS = [
 
 export default function OnboardingScreen() {
   const router = useRouter();
+  const auth = useAppAuth();
+  const colors = useJourneyColors();
   const { isAuthenticated, isLoading } = useConvexAuth();
   const user = useQuery(api.users.current, isAuthenticated ? {} : 'skip');
   const completeOnboarding = useMutation(api.users.completeOnboarding);
@@ -150,27 +155,34 @@ export default function OnboardingScreen() {
         <SafeAreaView style={styles.safeArea}>
           <View style={styles.sheet}>
             <View style={styles.header}>
-              <ThemedText type="code" themeColor="textSecondary">
+              <ThemedText type="small" themeColor="textSecondary">
+                Step {step + 1} of {STEPS.length}
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
                 {APP_NAME}
               </ThemedText>
-              <ThemedText type="code" themeColor="textSecondary">
-                {step + 1} / {STEPS.length}
-              </ThemedText>
             </View>
-            <ThemedView type="backgroundElement" style={styles.progressTrack}>
-              <ThemedView
-                type="backgroundSelected"
-                style={[styles.progressFill, { width: `${((step + 1) / STEPS.length) * 100}%` }]}
+            <View style={[styles.progressTrack, { backgroundColor: colors.track }]}>
+              <View
+                style={[
+                  styles.progressFill,
+                  { backgroundColor: colors.accent, width: `${((step + 1) / STEPS.length) * 100}%` },
+                ]}
               />
-            </ThemedView>
-            <ThemedText type="subtitle" style={styles.title}>
-              {current.title}
-            </ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              {current.hint}
-            </ThemedText>
-
-            <View style={styles.body}>
+            </View>
+            <ScrollView
+              style={styles.body}
+              contentContainerStyle={styles.bodyContent}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}>
+              <View style={styles.titleBlock}>
+                <ThemedText type="subtitle" style={styles.title}>
+                  {current.title}
+                </ThemedText>
+                <ThemedText themeColor="textSecondary" style={styles.hint}>
+                  {current.hint}
+                </ThemedText>
+              </View>
             {current.id === 'school' ? (
               <View style={styles.fields}>
                 <AppTextField
@@ -344,32 +356,23 @@ export default function OnboardingScreen() {
                   placeholder="Skill name"
                   value={draftSkill}
                 />
-                <View style={styles.hardAddRow}>
-                  <View style={styles.hardAddPicker}>
-                    <LevelPicker value={draftSkillLevel} onChange={setDraftSkillLevel} />
-                  </View>
-                  <AppButton
-                    disabled={draftSkill.trim().length === 0}
-                    label="Add"
-                    variant="secondary"
-                    onPress={addHardSkill}
-                  />
-                </View>
-                <View style={styles.hardList}>
-                  {hardSkills.map((skill) => (
-                    <View key={skill.name} style={styles.hardItem}>
-                      <ThemedText type="smallBold" style={styles.hardName} numberOfLines={1}>
+                <LevelPicker value={draftSkillLevel} onChange={setDraftSkillLevel} />
+                <AppButton
+                  disabled={draftSkill.trim().length === 0}
+                  label="Add skill"
+                  variant="secondary"
+                  onPress={addHardSkill}
+                />
+                {hardSkills.map((skill) => (
+                  <View key={skill.name} style={[styles.skillCard, { borderColor: colors.track }]}>
+                    <View style={styles.skillHeader}>
+                      <ThemedText type="smallBold" style={styles.skillName} numberOfLines={1}>
                         {skill.name}
                       </ThemedText>
-                      <View style={styles.hardItemPicker}>
-                        <LevelPicker
-                          value={skill.level}
-                          onChange={(level) => setHardSkillLevel(skill.name, level)}
-                        />
-                      </View>
                       <Pressable
                         accessibilityRole="button"
                         accessibilityLabel={`Remove ${skill.name}`}
+                        hitSlop={8}
                         onPress={() =>
                           setHardSkills((currentSkills) =>
                             currentSkills.filter((entry) => entry.name !== skill.name),
@@ -380,8 +383,12 @@ export default function OnboardingScreen() {
                         </ThemedText>
                       </Pressable>
                     </View>
-                  ))}
-                </View>
+                    <LevelPicker
+                      value={skill.level}
+                      onChange={(level) => setHardSkillLevel(skill.name, level)}
+                    />
+                  </View>
+                ))}
               </View>
             ) : null}
 
@@ -404,7 +411,7 @@ export default function OnboardingScreen() {
                 ))}
               </View>
             ) : null}
-          </View>
+          </ScrollView>
 
           {error ? (
             <ThemedText type="small" themeColor="textSecondary">
@@ -413,19 +420,6 @@ export default function OnboardingScreen() {
           ) : null}
 
           <View style={styles.actions}>
-            {step > 0 ? (
-              <View style={styles.action}>
-                <AppButton
-                  label="Back"
-                  variant="secondary"
-                  onPress={() => {
-                    setError(null);
-                    setStep((currentStep) => currentStep - 1);
-                  }}
-                />
-              </View>
-            ) : null}
-            <View style={styles.action}>
               <AppButton
                 disabled={!canContinue || submitting}
                 label={submitting ? 'Saving…' : isLastStep ? 'Finish' : 'Continue'}
@@ -489,7 +483,22 @@ export default function OnboardingScreen() {
                     });
                 }}
               />
-            </View>
+              <Pressable
+                accessibilityRole="button"
+                disabled={submitting}
+                onPress={() => {
+                  if (step > 0) {
+                    setError(null);
+                    setStep((currentStep) => currentStep - 1);
+                    return;
+                  }
+                  void auth.logout();
+                }}
+                style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
+                <ThemedText type="smallBold" themeColor="textSecondary">
+                  {step > 0 ? 'Back' : 'Use another login'}
+                </ThemedText>
+              </Pressable>
           </View>
           </View>
         </SafeAreaView>
@@ -507,17 +516,27 @@ function Choice({
   selected: boolean;
   onPress: () => void;
 }) {
+  const theme = useTheme();
+  const colors = useJourneyColors();
+
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={{ selected }}
       onPress={onPress}
       style={({ pressed }) => [styles.choice, pressed && styles.pressed]}>
-      <ThemedView type={selected ? 'backgroundSelected' : 'backgroundElement'} style={styles.option}>
-        <ThemedText type="smallBold" themeColor={selected ? 'text' : 'textSecondary'}>
+      <View
+        style={[
+          styles.option,
+          selected
+            ? { backgroundColor: colors.accentSoft, borderColor: colors.accent }
+            : { backgroundColor: theme.background, borderColor: colors.track },
+        ]}>
+        <ThemedText type="smallBold" style={{ color: selected ? colors.accent : theme.text }}>
           {label}
         </ThemedText>
-      </ThemedView>
+      </View>
     </Pressable>
   );
 }
@@ -530,14 +549,15 @@ const styles = StyleSheet.create({
     flex: 1,
     width: '100%',
     alignItems: 'center',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
+    paddingHorizontal: 24,
+    paddingTop: Spacing.two,
+    paddingBottom: Spacing.three,
   },
   sheet: {
     flex: 1,
     width: '100%',
     maxWidth: 440,
-    gap: Spacing.two,
+    gap: 14,
   },
   header: {
     flexDirection: 'row',
@@ -553,79 +573,86 @@ const styles = StyleSheet.create({
     height: 4,
     borderRadius: 2,
   },
+  titleBlock: {
+    gap: 6,
+  },
   title: {
     fontFamily: Fonts.serif,
-    fontSize: 28,
-    lineHeight: 32,
+    fontSize: 30,
+    lineHeight: 36,
+  },
+  hint: {
+    fontSize: 15,
+    lineHeight: 22,
   },
   body: {
     flex: 1,
     minHeight: 0,
+  },
+  // The title and the fields sit together in the middle of the screen. A long step (many skills,
+  // an open dropdown) grows past the screen and scrolls.
+  bodyContent: {
+    flexGrow: 1,
     justifyContent: 'center',
+    gap: 24,
+    paddingVertical: 16,
   },
   options: {
-    gap: Spacing.two,
-    minHeight: 0,
+    gap: 12,
   },
   fields: {
-    gap: Spacing.two,
+    gap: 12,
   },
   choiceGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: Spacing.two,
+    gap: 12,
   },
   choice: {
-    minWidth: '30%',
+    flexBasis: '47%',
     flexGrow: 1,
   },
   option: {
-    paddingVertical: Spacing.two,
-    paddingHorizontal: Spacing.three,
-    borderRadius: 12,
+    height: 52,
+    borderRadius: 14,
+    borderWidth: 1,
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  hardAddRow: {
+  skillCard: {
+    borderWidth: 1,
+    borderRadius: 14,
+    padding: 12,
+    gap: 10,
+  },
+  skillHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.two,
+    justifyContent: 'space-between',
+    gap: 12,
   },
-  hardAddPicker: {
-    flex: 1,
-  },
-  hardList: {
-    gap: Spacing.one,
-    flexShrink: 1,
-  },
-  hardItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-  },
-  hardName: {
-    width: 88,
-  },
-  hardItemPicker: {
+  skillName: {
     flex: 1,
   },
   softRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.two,
+    gap: 12,
   },
   softLabel: {
-    width: 130,
+    width: 118,
   },
   softPicker: {
     flex: 1,
   },
   actions: {
-    flexDirection: 'row',
-    gap: Spacing.two,
-    paddingTop: Spacing.one,
+    gap: 4,
+    paddingTop: 4,
   },
-  action: {
-    flex: 1,
+  link: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    height: 40,
   },
   pressed: {
     opacity: 0.7,

@@ -41,7 +41,7 @@ export function EventCard({
       ) : null}
       <View style={styles.body}>
         <View style={styles.header}>
-          <ThemedText type="smallBold" style={styles.name}>
+          <ThemedText type="smallBold" numberOfLines={2} style={styles.name}>
             {event.name}
           </ThemedText>
           <CardActions
@@ -54,12 +54,12 @@ export function EventCard({
           />
         </View>
         {formatWhen(event.startAt, event.timezone) ? (
-          <ThemedText type="small" themeColor="textSecondary">
+          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
             {formatWhen(event.startAt, event.timezone)}
           </ThemedText>
         ) : null}
         {event.location ? (
-          <ThemedText type="small" themeColor="textSecondary">
+          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
             {event.location}
           </ThemedText>
         ) : null}
@@ -101,7 +101,7 @@ export function CourseCard({
       ) : null}
       <View style={styles.body}>
         <View style={styles.header}>
-          <ThemedText type="smallBold" style={styles.name}>
+          <ThemedText type="smallBold" numberOfLines={2} style={styles.name}>
             {course.name}
           </ThemedText>
           <CardActions
@@ -114,7 +114,7 @@ export function CourseCard({
           />
         </View>
         {meta ? (
-          <ThemedText type="small" themeColor="textSecondary">
+          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
             {meta}
           </ThemedText>
         ) : null}
@@ -136,11 +136,18 @@ export function ListingCard({
     location?: string;
     category?: string;
     publishedAt?: string;
+    source?: string;
   };
   completed?: boolean;
   onCompletedChange?: (completed: boolean) => Promise<unknown>;
 }) {
-  const meta = [listing.company, listing.location, listing.category, formatPosted(listing.publishedAt)]
+  const meta = [
+    listing.company,
+    listing.location,
+    listing.category,
+    formatPosted(listing.publishedAt),
+    listing.source === 'simplify' ? 'via Simplify' : listing.source === 'coawp' ? 'via coawp' : undefined,
+  ]
     .filter(Boolean)
     .join(' · ');
 
@@ -148,7 +155,7 @@ export function ListingCard({
     <ThemedView type="backgroundElement" style={[styles.card, completed && styles.doneCard]}>
       <View style={styles.body}>
         <View style={styles.header}>
-          <ThemedText type="smallBold" style={styles.name}>
+          <ThemedText type="smallBold" numberOfLines={2} style={styles.name}>
             {listing.name}
           </ThemedText>
           <CardActions
@@ -161,7 +168,7 @@ export function ListingCard({
           />
         </View>
         {meta ? (
-          <ThemedText type="small" themeColor="textSecondary">
+          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
             {meta}
           </ThemedText>
         ) : null}
@@ -252,21 +259,25 @@ function formatPosted(iso?: string) {
 }
 
 const styles = StyleSheet.create({
+  // A thumbnail on the left and the text on the right keeps each card short, so several fit
+  // on one phone screen.
   card: {
-    borderRadius: Spacing.four,
+    flexDirection: 'row',
+    borderRadius: Spacing.three,
     overflow: 'hidden',
   },
   doneCard: {
     opacity: 0.75,
   },
   cover: {
-    width: '100%',
-    aspectRatio: 16 / 9,
+    width: 84,
   },
   body: {
-    gap: Spacing.two,
+    flex: 1,
+    minWidth: 0,
+    gap: Spacing.one,
     paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.three,
+    paddingVertical: Spacing.two,
   },
   header: {
     flexDirection: 'row',

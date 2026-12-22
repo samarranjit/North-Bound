@@ -140,6 +140,7 @@ export default defineSchema({
           location: v.optional(v.string()),
           category: v.optional(v.string()),
           publishedAt: v.optional(v.string()),
+          source: v.optional(v.string()),
           reason: v.optional(v.string()),
           fit: v.optional(v.union(v.literal('high'), v.literal('medium'), v.literal('low'))),
         }),
@@ -149,4 +150,82 @@ export default defineSchema({
     prompt: v.optional(v.string()),
     response: v.optional(v.string()),
   }).index('by_token', ['tokenIdentifier']),
+
+  /*
+   * The catalog: everything the planner can recommend, fetched from outside sources by scheduled
+   * jobs (convex/crons.ts, convex/ingest.ts) and read from here. Rows are never deleted; a row
+   * that a refresh no longer sees is marked inactive.
+   */
+
+  /** One row per internship posting. listingId is "<source>:<id at the source>". */
+  internshipListings: defineTable({
+    listingId: v.string(),
+    source: v.string(),
+    name: v.string(),
+    url: v.string(),
+    company: v.optional(v.string()),
+    location: v.optional(v.string()),
+    category: v.optional(v.string()),
+    publishedAt: v.optional(v.string()),
+    terms: v.optional(v.array(v.string())),
+    active: v.boolean(),
+    lastSeenAt: v.number(),
+  })
+    .index('by_listing_id', ['listingId'])
+    .index('by_active', ['active'])
+    .index('by_source_and_active', ['source', 'active']),
+
+  /** One row per Luma event. itemId is Luma's own event id. */
+  eventListings: defineTable({
+    itemId: v.string(),
+    placeSlug: v.string(),
+    placeName: v.optional(v.string()),
+    name: v.string(),
+    url: v.string(),
+    startAt: v.optional(v.string()),
+    startMs: v.number(),
+    timezone: v.optional(v.string()),
+    location: v.optional(v.string()),
+    calendarName: v.optional(v.string()),
+    guestCount: v.optional(v.number()),
+    isFree: v.optional(v.boolean()),
+    coverUrl: v.optional(v.string()),
+    active: v.boolean(),
+    lastSeenAt: v.number(),
+  })
+    .index('by_item_id', ['itemId'])
+    .index('by_place_active_start', ['placeSlug', 'active', 'startMs']),
+
+  /** One row per (search query, YouTube id), so the same course can sit under several queries. */
+  courseListings: defineTable({
+    query: v.string(),
+    itemId: v.string(),
+    name: v.string(),
+    url: v.string(),
+    channel: v.optional(v.string()),
+    kind: v.union(v.literal('playlist'), v.literal('video')),
+    videoCount: v.optional(v.string()),
+    duration: v.optional(v.string()),
+    coverUrl: v.optional(v.string()),
+    active: v.boolean(),
+    lastSeenAt: v.number(),
+  })
+    .index('by_query_and_item', ['query', 'itemId'])
+    .index('by_query_and_active', ['query', 'active']),
+
+  /** Which Luma place a "city|state" resolves to, so reading events needs no network call. */
+  lumaPlaces: defineTable({
+    locationKey: v.string(),
+    placeSlug: v.optional(v.string()),
+    placeName: v.optional(v.string()),
+    resolvedAt: v.number(),
+  }).index('by_location_key', ['locationKey']),
+
+  /** When each refresh scope last finished, e.g. "internships", "events:nyc", "courses:<query>". */
+  ingestRuns: defineTable({
+    scope: v.string(),
+    finishedAt: v.number(),
+    ok: v.boolean(),
+    count: v.number(),
+  }).index('by_scope', ['scope']),
 });

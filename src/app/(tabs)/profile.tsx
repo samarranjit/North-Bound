@@ -1,6 +1,6 @@
 import { useConvexAuth, useQuery } from 'convex/react';
 import { createElement, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
@@ -11,6 +11,7 @@ import type { CollegeYear } from '@/constants/onboarding';
 import { BottomTabInset, Fonts, MaxContentWidth, Spacing, WebTabBarHeight } from '@/constants/theme';
 import { useAppAuth } from '@/hooks/use-app-auth';
 import { useBreakpoint } from '@/hooks/use-breakpoint';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useJourneyColors } from '@/hooks/use-journey-colors';
 import {
   companyLabel,
@@ -29,11 +30,13 @@ import {
   yearLabel,
   type ResumeItem,
 } from '@/lib/profile-resume';
+import { setThemePreference } from '@/lib/theme-preference';
 import { canPrintInPlace, printResumePdf } from '@/lib/view-resume-pdf';
 import { api } from '@convex/_generated/api';
 
 export default function ProfileScreen() {
   const colors = useJourneyColors();
+  const scheme = useColorScheme();
   const { isMobileWeb, width } = useBreakpoint();
   const { isAuthenticated } = useConvexAuth();
   const auth = useAppAuth();
@@ -124,6 +127,19 @@ export default function ProfileScreen() {
           isMobileWeb && { paddingBottom: WebTabBarHeight + Spacing.two },
         ]}>
         <SafeAreaView style={[styles.safeArea, !isMobileWeb && { paddingBottom: BottomTabInset + Spacing.two }]}>
+          <View style={styles.themeRow}>
+            <ThemedText type="small" themeColor="textSecondary">
+              Dark mode
+            </ThemedText>
+            <Switch
+              accessibilityLabel="Dark mode"
+              value={scheme === 'dark'}
+              onValueChange={(on) => setThemePreference(on ? 'dark' : 'light')}
+              trackColor={{ false: colors.track, true: colors.accent }}
+              thumbColor="#ffffff"
+            />
+          </View>
+
           <ThemedView type="backgroundElement" style={styles.hero}>
             <View style={[styles.avatar, { backgroundColor: colors.accentSoft }]}>
               <ThemedText type="smallBold" style={{ color: colors.accent, fontFamily: Fonts.serif }}>
@@ -276,6 +292,12 @@ const styles = StyleSheet.create({
     left: -160,
     width: 320,
     height: 320,
+  },
+  themeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: Spacing.two,
   },
   hero: {
     flexDirection: 'row',
