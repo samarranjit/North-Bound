@@ -24,6 +24,12 @@ For each update:
 - **Sources:** Luma (events), YouTube (courses), and for internships the SimplifyJobs list (tech), coawp.com (all fields, read through its public MCP server) and public Greenhouse, Lever and Ashby job boards of a curated company list. All are fetched on a schedule into our own database; the app never calls them directly.
 - **Hosting:** static web export on Vercel.
 
+## Git
+
+- Our work lives on the fork `samarranjit/North-Bound`, which is the git remote `fork`. The remote `origin` is the original repo (`JacobHomanics/cursor-aitx-hackathon`), which belongs to someone else. Push to `fork`. Never push to `origin` without asking first.
+- Commits are authored by whoever runs the session. Do not add AI co-author or "generated with" lines.
+- Leave unexplained `package-lock.json` churn out of commits. The repo is public, so keep tokens, tunnel addresses and lab paths out of everything committed, including notes.
+
 ## Commands
 
 ```bash
