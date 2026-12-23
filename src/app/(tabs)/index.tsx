@@ -35,7 +35,9 @@ const USER_SCROLL_GRACE_MS = 1500;
 
 export default function HomeScreen() {
   const colors = useJourneyColors();
-  const { isMobileWeb, isWide } = useBreakpoint();
+  const { isMobileWeb, mode } = useBreakpoint();
+  // Tablets get the side panel; desktops show just the road, centered.
+  const showPanel = mode === 'tablet';
   const insets = useSafeAreaInsets();
   const { isAuthenticated } = useConvexAuth();
   const skip = isAuthenticated ? {} : 'skip';
@@ -118,10 +120,10 @@ export default function HomeScreen() {
           styles.scrollContent,
           isMobileWeb && { paddingBottom: WebTabBarHeight + Spacing.three },
         ]}>
-        <SafeAreaView style={[styles.safeArea, isWide && styles.safeAreaWide]}>
-          <View style={isWide ? styles.panes : undefined}>
+        <SafeAreaView style={[styles.safeArea, showPanel && styles.safeAreaWide]}>
+          <View style={showPanel ? styles.panes : undefined}>
           <View
-            style={isWide ? styles.mainPane : styles.mainPhone}
+            style={showPanel ? styles.mainPane : styles.mainPhone}
             onLayout={(event: LayoutChangeEvent) => {
               paneY.current = event.nativeEvent.layout.y;
               align();
@@ -183,7 +185,7 @@ export default function HomeScreen() {
             </ThemedView>
           )}
           </View>
-          {isWide ? (
+          {showPanel ? (
             <View style={styles.sidePane}>
               <HomeSidePanel
                 pins={pins}
