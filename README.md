@@ -1,10 +1,80 @@
+<div align="center">
+
 # North Bound
 
-Figuring out college is hard. You have a dream job in mind, but getting there can feel like guesswork. North Bound gives high school and college students a personal career companion from the start—a north star that turns their interests, skills, and ambitions into a clear path forward. Discover courses to take, events to attend, and internships to apply for, all aligned with your long-term goal. Each weekly step helps you build toward bigger milestones, from your first internship to graduation. As you gain experience, your progress informs future recommendations, and your accomplishments come together in a resume. Spend less time wondering what comes next and more time building the future you want.
+**An AI career planner for students: a road from where you are to the job you want.**
 
-Expo app for desktop web, mobile web, iOS, and Android, with a Convex backend and Privy login.
+Expo (iOS, Android, web) · Convex · Privy · self-hosted LLM on Ollama
 
-## Quick start
+<img src="docs/screenshots/roadmap-destination.png" width="250" alt="Roadmap: the destination at the top of a hill" />
+<img src="docs/screenshots/roadmap-current.png" width="250" alt="Roadmap: the current term and the road ahead" />
+<img src="docs/screenshots/planner-events.png" width="250" alt="Weekly planner with pinned events" />
+
+</div>
+
+## What it is
+
+Choosing courses, events and internships is guesswork when you don't know how the pieces connect. North Bound turns a student's goal (for example "product manager at Microsoft") into a four-year roadmap drawn as a winding road. Each term has a checkpoint sign. The student's current term shows this week's few actions. Below it sits a weekly planner of real events, courses and internships, ranked for that student's field, city and progress. Finished work feeds a printable resume.
+
+It is not limited to tech. Internship matching covers every field, using about 7,000 postings from 17 sources.
+
+## Highlights
+
+- **Self-hosted LLM, no hosted-API bill.** All AI features call an open-weight model (Gemma 4 26B, or Muse Glimmer 28B) served by [Ollama](https://ollama.com) on a GPU server with 2x NVIDIA RTX A6000. A small token-gated proxy sits in front of it, it is reached over a Tailscale Funnel tunnel, and it uses the OpenAI-compatible `/v1/chat/completions` endpoint with JSON mode. A full roadmap takes about 25 to 40 seconds.
+- **Grounded recommendations.** The model never invents listings. It only chooses among real candidates by id, so every name and link comes from a fetched source. If the model is down, the app falls back to unranked results instead of failing.
+- **Scheduled ingestion pipeline.** Convex cron jobs pull events (Luma), courses (YouTube) and internships (SimplifyJobs, coawp.com over its MCP server, and Greenhouse, Lever and Ashby boards) into our own tables. Rows are deactivated rather than deleted, and one failing source never wipes the rest. A scoring step ranks candidates by role keywords, company, location and recency before the model sees them.
+- **Custom road visualisation.** The roadmap is drawn with `react-native-svg`: stroked cubic curves for asphalt, edge lines and lane dashes, highway-style checkpoint signs, a hill and a trophy at the destination, and past terms in gray.
+- **One codebase for web, iOS and Android**, with a phone-first layout, light and dark themes, and platform-specific files where needed.
+- **Privacy-minded prompts.** Birth date, school and GPA are never sent to the model.
+
+## Tech stack
+
+| Layer | Technology |
+| --- | --- |
+| App | Expo 57, React Native 0.86, React 19, Expo Router (typed routes), React Compiler, TypeScript |
+| Graphics | react-native-svg |
+| Backend | Convex: reactive queries, mutations, actions, cron jobs, schema |
+| Auth | Privy (email, SMS, Google), JWT verified in Convex |
+| AI | Ollama serving Gemma 4 26B / Muse Glimmer 28B, behind a token-gated proxy and Tailscale Funnel |
+| Data sources | Luma, YouTube, SimplifyJobs, coawp.com (MCP), Greenhouse, Lever, Ashby |
+| Hosting | Static web export on Vercel, Convex cloud |
+
+## Architecture
+
+```mermaid
+flowchart LR
+  student[Student]
+  expo[Expo app<br/>Roadmap / Weekly planner / Profile]
+  privy[Privy]
+  convex[Convex<br/>queries, actions, crons]
+  src[Luma / YouTube<br/>Simplify / coawp / job boards]
+  gate[Token-gated proxy]
+  llm[Ollama on a GPU server<br/>Gemma 4 / Muse Glimmer]
+
+  student --> expo
+  expo --> privy
+  expo <--> convex
+  privy -.->|ES256 JWT| convex
+  src -->|scheduled fetch| convex
+  convex -->|Tailscale Funnel| gate --> llm
+```
+
+1. Sign in with Privy. Convex verifies the JWT and stores the user.
+2. A nine-step onboarding collects school, year, location, industry, role, target company and skills.
+3. The model writes the roadmap: a destination, a plan for each remaining term, and goals that tick off from the activity log.
+4. Crons keep the catalog fresh. The planner scores candidates from the catalog, the model picks the best by id, and the pick is saved per user.
+5. Completed items drop out of future picks and become resume lines.
+
+## My role
+
+North Bound started at the Cursor x AITX hackathon, where I built it with [Jacob Homanics](https://github.com/JacobHomanics), who created the original repository. This fork is my continuation. What I built:
+
+- The hackathon app: the dashboard and four-year path, the activity log for events and courses, the resume-style Profile tab with printable PDF, the expanded onboarding, and the North Bound rebrand.
+- Afterwards: the move to the self-hosted Ollama model (including the token-gated proxy and tunnel), my own Convex and Privy setup, the scheduled multi-source catalog and ranker, the roadmap generator and road UI, weekly pins, internship matching for all fields, the redesigned sign-in and onboarding, dark mode, and the production deployment.
+
+## Getting started
+
+### Run it locally
 
 **Prerequisites:** Node.js 20.19+, a [Privy](https://dashboard.privy.io) app, and [Expo Go](https://expo.dev/go) (or Xcode / Android Studio) if you want native.
 
@@ -32,49 +102,6 @@ npm run web          # desktop and mobile web
 ```
 
 Other scripts: `npm run ios`, `npm run android`, `npm run export:web` (static web build in `dist/`).
-
-## Tech stack and architecture
-
-| Layer | Stack |
-| --- | --- |
-| Client | Expo 57, Expo Router, React Native 0.86 / React 19 |
-| Auth | Privy (email, SMS, Google, Twitter) |
-| Backend | Convex (queries, mutations, actions, schema) |
-| Ranking | Self-hosted model (Ollama behind a token-protected gate), set with `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` |
-| Catalog | Events, courses and internships stored in Convex and refreshed on a schedule from [Luma](https://lu.ma), YouTube, the SimplifyJobs list, [coawp](https://coawp.com) and company job boards |
-| Resume | Profile + activity log, printable PDF (`expo-print`) |
-
-```mermaid
-flowchart LR
-  student[Student]
-  expo[Expo app<br/>Home / Weekly planner / Profile]
-  privy[Privy]
-  convex[Convex]
-  luma[Luma Discover]
-  yt[YouTube]
-  jobs[Internship sources<br/>Simplify / coawp / job boards]
-  llm[Self-hosted model]
-
-  student --> expo
-  expo --> privy
-  expo --> convex
-  privy -.->|ES256 JWT| convex
-  convex --> luma
-  convex --> yt
-  convex --> jobs
-  convex --> llm
-```
-
-**Flow**
-
-1. Sign in with Privy. Convex verifies the JWT (`convex/auth.config.ts`) and upserts the user (`convex/users.ts`).
-2. Onboarding stores school, year, location, birthday, industry, role, preferred company, and skills.
-3. Home shows a roadmap the model writes from that profile: the destination at the top, a plan for each term until graduation, the current term open with its goals and this week's picks, and finished work below. Goals tick off from the activity log or by hand.
-4. Scheduled jobs keep events, YouTube courses and internships in Convex tables. Weekly planner reads from them (fetching only what a new city or role is missing), then ranks the best candidates with the model against the profile and activity log.
-5. Completing an item writes `activityLog`. The next analysis skips those IDs and uses the log as prompt context.
-6. Profile turns logged events, courses, and internships into a resume PDF.
-
-## Reproduce the demo
 
 ### Environment
 
@@ -116,6 +143,7 @@ The web app is a static Expo export (`expo.web.output` is `static`). Import the 
 
 ### Demo walkthrough
 
+
 Use a fresh account so onboarding runs.
 
 1. Open the app (`npm run web` is the fastest path). Sign in with email or Google.
@@ -126,7 +154,7 @@ Use a fresh account so onboarding runs.
    - Industry: Technology · Role: Software engineer · Company: OpenAI
    - Hard skills: e.g. Python 4/5, React 3/5
    - Soft skills: any 1–5 ratings
-3. On **Home**, confirm the journey path (current year vs graduation goal).
+3. On **Home**, confirm the roadmap (destination, future terms, current term).
 4. Open **Weekly planner → Events / Courses / Internships**. First load may take a few seconds (live fetch + ranking). You should see a short summary plus ranked cards with reasons.
 5. Mark an event attended and a course completed. Refresh recommendations: logged items should drop out, and the prompt should mention prior activity.
 6. Open **Profile**, check standing / this week, then export or print the resume PDF.
@@ -144,7 +172,7 @@ This repo does **not** ship a training dataset or scraped dump. Recommendations 
 | SimplifyJobs | Community-maintained Summer 2027 internship list (tech) | Public `listings.json` in the SimplifyJobs GitHub repo (`convex/internshipSources.ts`). The repo shows no licence; cards credit "via Simplify". |
 | coawp | Internships and co-ops in every field | Public MCP server at coawp.com/mcp (no sign-in), about 80 requests a day. Cards credit "via coawp". No licence page was found, so confirm with them before a public launch. |
 | Company job boards | Intern-titled postings | Public Greenhouse, Lever and Ashby board APIs for a curated company list (`BOARDS` in `convex/internshipSources.ts`). |
-| Self-hosted model | Rank, summarize, name yearly internship titles | Ollama (default `gemma4:26b`) behind a token gate, called from `convex/chatgpt.ts`. Outputs are stored per user in `eventAnalyses`, `courseAnalyses`, `internshipAnalyses`, `journeyPlans`. |
+| Self-hosted model | Rank, summarize, name yearly internship titles | Ollama (`gemma4:26b` or `muse-glimmer`) behind a token gate, called from `convex/chatgpt.ts`. Outputs are stored per user in `eventAnalyses`, `courseAnalyses`, `internshipAnalyses`, `roadmaps`. |
 | Onboarding catalogs | Industries, roles, companies, city/state tree | Hand-authored lists in `src/constants/onboarding.ts` and `src/constants/locations.ts` (not scraped). Students can enter custom values. |
 | Journey title presets | Fallback intern titles by role/year | Hand-authored in `src/constants/journey.ts`; used when the model is unavailable. |
 | Student data | Profile + activity log | Created in-app. No seed users. |

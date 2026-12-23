@@ -44,7 +44,6 @@ npx tsc --noEmit -p convex # type-check the backend
 
 - Node 20 or newer.
 - There are no tests or CI. `npm run lint` is defined, but ESLint isn't installed.
-- **Don't run `npm run reset-project`.** It is the Expo template script and moves or deletes the app's source.
 
 ## Layout
 

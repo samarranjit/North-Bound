@@ -11,6 +11,10 @@ As of 2026-12-20:
 - Web build succeeded and the backend type-check passed on 2026-12-19. The app has 9 type errors.
 - Not verified: signed-in flows against live services (including the new Convex deployments), and iOS and Android builds.
 
+## Log
+
+- 2026-12-22: Rewrote `README.md` for recruiters (what it is, highlights, stack, architecture, screenshots in `docs/screenshots/`, a "My role" section crediting Jacob Homanics as co-builder of the hackathon version). Removed unused template files (`scripts/reset-project.js` and its npm script, unused components `completion-button`, `hint-row`, `collapsible`, `web-badge`, and template images). Both type-checks pass. Web deploy to Vercel started the same day (see below).
+
 ## Self-hosted model (in progress)
 
 - App side: done. `completeChat` in `convex/chatgpt.ts` calls only the self-hosted model (`LLM_BASE_URL`, `LLM_API_KEY`, optional `LLM_MODEL`, default `gemma4:26b`, 170 s timeout). The AI Gateway and OpenAI fallbacks are removed. If the model is unreachable, each feature falls back to unranked listings or default titles.
