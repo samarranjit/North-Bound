@@ -37,7 +37,7 @@ import { api } from '@convex/_generated/api';
 export default function ProfileScreen() {
   const colors = useJourneyColors();
   const scheme = useColorScheme();
-  const { isMobileWeb, width } = useBreakpoint();
+  const { isMobileWeb, isWide, width } = useBreakpoint();
   const { isAuthenticated } = useConvexAuth();
   const auth = useAppAuth();
   const user = useQuery(api.users.current, isAuthenticated ? {} : 'skip');
@@ -126,7 +126,7 @@ export default function ProfileScreen() {
           styles.scrollContent,
           isMobileWeb && { paddingBottom: WebTabBarHeight + Spacing.two },
         ]}>
-        <SafeAreaView style={[styles.safeArea, !isMobileWeb && { paddingBottom: BottomTabInset + Spacing.two }]}>
+        <SafeAreaView style={[styles.safeArea, isWide && { maxWidth: 760 }, !isMobileWeb && { paddingBottom: BottomTabInset + Spacing.two }]}>
           <View style={styles.themeRow}>
             <ThemedText type="small" themeColor="textSecondary">
               Dark mode

@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { HomeSidePanel } from '@/components/home-side-panel';
 import { RoadmapView } from '@/components/roadmap';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -20,6 +21,7 @@ import {
   MaxContentWidth,
   Spacing,
   WebTabBarHeight,
+  WideContentWidth,
 } from '@/constants/theme';
 import { useBreakpoint } from '@/hooks/use-breakpoint';
 import { useJourneyColors } from '@/hooks/use-journey-colors';
@@ -33,13 +35,15 @@ const USER_SCROLL_GRACE_MS = 1500;
 
 export default function HomeScreen() {
   const colors = useJourneyColors();
-  const { isMobileWeb } = useBreakpoint();
+  const { isMobileWeb, isWide } = useBreakpoint();
   const insets = useSafeAreaInsets();
   const { isAuthenticated } = useConvexAuth();
   const skip = isAuthenticated ? {} : 'skip';
   const user = useQuery(api.users.current, skip);
   const activity = useQuery(api.activity.list, skip);
   const internships = useQuery(api.internships.latest, skip);
+  const events = useQuery(api.analyzer.latest, skip);
+  const courses = useQuery(api.courses.latest, skip);
   const setCompleted = useMutation(api.activity.setCompleted);
   const setGoalDone = useMutation(api.roadmap.setGoalDone);
   const { roadmap, loading, busy, error, retry } = useRoadmap(user, isAuthenticated);
@@ -55,6 +59,7 @@ export default function HomeScreen() {
   const scrollRef = useRef<ScrollView>(null);
   const viewportHeight = useRef(0);
   const rootY = useRef(0);
+  const paneY = useRef(0);
   const current = useRef<{ y: number; height: number } | null>(null);
   const alignedAt = useRef(0);
   const lastY = useRef(0);
@@ -71,7 +76,7 @@ export default function HomeScreen() {
     const topCover = insets.top;
     const bottomCover = insets.bottom + BottomTabInset;
     const visible = viewportHeight.current - topCover - bottomCover;
-    const top = rootY.current + target.y;
+    const top = paneY.current + rootY.current + target.y;
     const room = visible - target.height;
     const y = room >= 48 ? top - topCover - room / 2 : top - topCover - Spacing.three;
     alignedAt.current = Date.now();
@@ -113,7 +118,14 @@ export default function HomeScreen() {
           styles.scrollContent,
           isMobileWeb && { paddingBottom: WebTabBarHeight + Spacing.three },
         ]}>
-        <SafeAreaView style={styles.safeArea}>
+        <SafeAreaView style={[styles.safeArea, isWide && styles.safeAreaWide]}>
+          <View style={isWide ? styles.panes : undefined}>
+          <View
+            style={isWide ? styles.mainPane : styles.mainPhone}
+            onLayout={(event: LayoutChangeEvent) => {
+              paneY.current = event.nativeEvent.layout.y;
+              align();
+            }}>
           <View style={styles.header}>
             <ThemedText type="code" themeColor="textSecondary" style={styles.eyebrow}>
               Roadmap
@@ -170,6 +182,23 @@ export default function HomeScreen() {
               <AppButton label="Try again" onPress={retry} />
             </ThemedView>
           )}
+          </View>
+          {isWide ? (
+            <View style={styles.sidePane}>
+              <HomeSidePanel
+                pins={pins}
+                events={(events?.events ?? []).map((e) => ({ id: e.id, name: e.name, url: e.url, meta: e.location }))}
+                courses={(courses?.courses ?? []).map((c) => ({ id: c.id, name: c.name, url: c.url }))}
+                internships={(internships?.listings ?? []).map((l) => ({
+                  id: l.id,
+                  name: l.name,
+                  url: l.url,
+                  meta: [l.company, l.location].filter(Boolean).join(' · '),
+                }))}
+              />
+            </View>
+          ) : null}
+          </View>
         </SafeAreaView>
       </ScrollView>
     </ThemedView>
@@ -193,6 +222,29 @@ const styles = StyleSheet.create({
     maxWidth: MaxContentWidth,
     width: '100%',
     alignSelf: 'center',
+  },
+  safeAreaWide: {
+    maxWidth: WideContentWidth,
+    paddingHorizontal: Spacing.five,
+  },
+  mainPhone: {
+    gap: Spacing.three,
+  },
+  panes: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.five,
+  },
+  mainPane: {
+    flex: 1.2,
+    maxWidth: MaxContentWidth,
+    gap: Spacing.three,
+  },
+  sidePane: {
+    flex: 1,
+    minWidth: 280,
+    paddingTop: Spacing.six,
+    ...({ position: 'sticky', top: Spacing.three } as object),
   },
   blob: {
     position: 'absolute',

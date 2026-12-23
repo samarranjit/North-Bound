@@ -1,7 +1,7 @@
 import { useAction, useConvexAuth, useQuery } from 'convex/react';
 
 import { EventCard } from '@/components/planner-cards';
-import { PlannerFrame, RefreshButton } from '@/components/planner-frame';
+import { PlannerFrame, PlannerGrid, RefreshButton } from '@/components/planner-frame';
 import { ThemedText } from '@/components/themed-text';
 import { useCompletedItems } from '@/hooks/use-completed-items';
 import { usePlannerLoad } from '@/hooks/use-planner-load';
@@ -50,7 +50,8 @@ export default function WeeklyEventsScreen() {
               </ThemedText>
             )
           ) : (
-            latest.events.map((event) => (
+            <PlannerGrid>
+            {latest.events.map((event) => (
               <EventCard
                 key={event.id}
                 event={event}
@@ -59,7 +60,8 @@ export default function WeeklyEventsScreen() {
                 pinned={pinnedKeys.has(`event:${event.id}`)}
                 onPinnedChange={(pinned) => setPinned('event', event.id, pinned)}
               />
-            ))
+            ))}
+            </PlannerGrid>
           )}
         </>
       )}

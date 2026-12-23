@@ -1,7 +1,7 @@
 import { useAction, useConvexAuth, useQuery } from 'convex/react';
 
 import { CourseCard } from '@/components/planner-cards';
-import { PlannerFrame, RefreshButton } from '@/components/planner-frame';
+import { PlannerFrame, PlannerGrid, RefreshButton } from '@/components/planner-frame';
 import { ThemedText } from '@/components/themed-text';
 import { useCompletedItems } from '@/hooks/use-completed-items';
 import { usePlannerLoad } from '@/hooks/use-planner-load';
@@ -50,7 +50,8 @@ export default function WeeklyCoursesScreen() {
               </ThemedText>
             )
           ) : (
-            latest.courses.map((course) => (
+            <PlannerGrid>
+            {latest.courses.map((course) => (
               <CourseCard
                 key={course.id}
                 course={course}
@@ -59,7 +60,8 @@ export default function WeeklyCoursesScreen() {
                 pinned={pinnedKeys.has(`course:${course.id}`)}
                 onPinnedChange={(pinned) => setPinned('course', course.id, pinned)}
               />
-            ))
+            ))}
+            </PlannerGrid>
           )}
         </>
       )}

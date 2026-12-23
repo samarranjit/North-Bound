@@ -108,8 +108,8 @@ The catalog is filled by `crons.ts` (daily internships, 12-hourly events and cou
 - Platform differences use file suffixes (`.web.ts`, `.web.tsx`). Change both files and keep their signatures matching.
 - Use `ThemedText`, `ThemedView` and the tokens in `src/constants/theme.ts` (`Spacing`, `Colors`, `JourneyColors`, `Fonts`).
 - Theme: the app is light by default and ignores the device setting. The student switches to dark with the toggle at the top of Profile; the choice is kept in `src/lib/theme-preference.ts` (local storage on web, secure store on phones). Always get the scheme from `useColorScheme` in `src/hooks/use-color-scheme.ts`, never from `react-native`, or the toggle won't reach that component.
-- The app is designed for phones only. `MaxContentWidth` (520) keeps wide browsers to a centered phone-width column, and `DesktopBreakpoint` in `src/constants/theme.ts` is set out of reach, so every web width gets the phone layout and bottom tab bar. Design each screen so its key content is visible on one phone screen (about 390 x 844) without scrolling; prefer compact rows, short cards and tight spacing over tall images and big gaps. Long lists scroll, but the top of the screen should already show what matters.
-- Check layouts at phone width on web and on a real phone or simulator.
+- Phones come first: design each screen so its key content is visible on one phone screen (about 390 x 844) without scrolling; prefer compact rows and tight spacing. Wider web windows get more, using `useBreakpoint` (`src/hooks/use-breakpoint.ts`): below 768 px (`TabletBreakpoint`) is the phone layout with a bottom tab bar; from 768 px (iPad) a side rail replaces the tab bar and pages show two panes (Home: road plus a side panel, planner: card grid); from 1100 px (`DesktopBreakpoint`) the rail shows labels and content grows to `WideContentWidth`. Native builds always use the phone layout.
+- Check layouts at phone width, iPad width (about 820) and desktop width (about 1440) on web and on a real phone or simulator.
 - Query with `'skip'` until authenticated. `undefined` means loading, `null` means no result.
 
 ## Logic duplicated between app and backend

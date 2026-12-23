@@ -4,14 +4,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { BottomTabInset, MaxContentWidth, Spacing, WebTabBarHeight } from '@/constants/theme';
+import { BottomTabInset, MaxContentWidth, Spacing, WebTabBarHeight, WideContentWidth } from '@/constants/theme';
 import { useBreakpoint } from '@/hooks/use-breakpoint';
 import { useJourneyColors } from '@/hooks/use-journey-colors';
 import { useTheme } from '@/hooks/use-theme';
 
 export function PlannerFrame({ children }: { children: ReactNode }) {
   const safeAreaInsets = useSafeAreaInsets();
-  const { isMobileWeb } = useBreakpoint();
+  const { isMobileWeb, isWide } = useBreakpoint();
   const theme = useTheme();
 
   const insets = {
@@ -37,8 +37,8 @@ export function PlannerFrame({ children }: { children: ReactNode }) {
       contentInset={insets}
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={[styles.contentContainer, contentPlatformStyle]}>
-      <ThemedView style={styles.container}>
-        <View style={styles.body}>{children}</View>
+      <ThemedView style={[styles.container, isWide && styles.containerWide]}>
+        <View style={[styles.body, isWide && { paddingHorizontal: Spacing.five }]}>{children}</View>
       </ThemedView>
     </ScrollView>
   );
@@ -56,6 +56,17 @@ const styles = StyleSheet.create({
     maxWidth: MaxContentWidth,
     flexGrow: 1,
     width: '100%',
+  },
+  containerWide: {
+    maxWidth: WideContentWidth,
+  },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.two,
+  },
+  gridCell: {
+    minWidth: 0,
   },
   body: {
     gap: Spacing.two,
@@ -92,5 +103,30 @@ export function RefreshButton({
         {busy ? 'Finding…' : 'Refresh'}
       </ThemedText>
     </Pressable>
+  );
+}
+
+/**
+ * The list of cards. One column on phones; on tablets and desktops the cards sit side by side, two
+ * columns, or three when the window is wide enough.
+ */
+export function PlannerGrid({ children }: { children: ReactNode[] }) {
+  const { isWide, contentWidth } = useBreakpoint();
+
+  if (!isWide) {
+    return <>{children}</>;
+  }
+
+  const columns = contentWidth >= 1100 ? 3 : 2;
+  const cell = { width: `${100 / columns - 1.5}%` } as const;
+
+  return (
+    <View style={styles.grid}>
+      {children.map((child, index) => (
+        <View key={index} style={[styles.gridCell, cell]}>
+          {child}
+        </View>
+      ))}
+    </View>
   );
 }

@@ -10,12 +10,11 @@ import { SymbolView } from 'expo-symbols';
 import { Pressable, View, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ExternalLink } from './external-link';
 import { ThemedText } from './themed-text';
 import { ThemedView } from './themed-view';
 
 import { APP_NAME } from '@/constants/app';
-import { Colors, MaxContentWidth, Spacing, WebTabBarHeight } from '@/constants/theme';
+import { Colors, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useBreakpoint } from '@/hooks/use-breakpoint';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
@@ -28,26 +27,27 @@ const TAB_ICONS = {
 type TabIconName = (typeof TAB_ICONS)[keyof typeof TAB_ICONS];
 
 export default function AppTabs() {
-  const { isDesktopWeb } = useBreakpoint();
-  const iconOnly = !isDesktopWeb;
+  const { mode, railWidth } = useBreakpoint();
+  const wide = mode !== 'phone';
+  const iconOnly = mode !== 'desktop';
 
   return (
     <Tabs>
-      <TabSlot style={[styles.slot, isDesktopWeb && styles.slotDesktop]} />
+      <TabSlot style={[styles.slot, wide && { paddingLeft: railWidth }]} />
       <TabList asChild>
-        <CustomTabList placement={isDesktopWeb ? 'top' : 'bottom'}>
+        <CustomTabList placement={wide ? 'side' : 'bottom'} railWidth={railWidth} showLabels={!iconOnly}>
           <TabTrigger name="home" href="/" asChild>
-            <TabButton icon={TAB_ICONS.home} iconOnly={iconOnly}>
+            <TabButton icon={TAB_ICONS.home} iconOnly={iconOnly} stacked={wide}>
               Home
             </TabButton>
           </TabTrigger>
           <TabTrigger name="weekly-planner" href="/weekly-planner" asChild>
-            <TabButton icon={TAB_ICONS.planner} iconOnly={iconOnly}>
+            <TabButton icon={TAB_ICONS.planner} iconOnly={iconOnly} stacked={wide}>
               Weekly Planner
             </TabButton>
           </TabTrigger>
           <TabTrigger name="profile" href="/profile" asChild>
-            <TabButton icon={TAB_ICONS.profile} iconOnly={iconOnly}>
+            <TabButton icon={TAB_ICONS.profile} iconOnly={iconOnly} stacked={wide}>
               Profile
             </TabButton>
           </TabTrigger>
@@ -62,8 +62,9 @@ export function TabButton({
   isFocused,
   icon,
   iconOnly = false,
+  stacked = false,
   ...props
-}: TabTriggerSlotProps & { icon: TabIconName; iconOnly?: boolean }) {
+}: TabTriggerSlotProps & { icon: TabIconName; iconOnly?: boolean; stacked?: boolean }) {
   const scheme = useColorScheme();
   const colors = Colors[scheme];
   const label = typeof children === 'string' ? children : undefined;
@@ -74,10 +75,15 @@ export function TabButton({
       accessibilityRole="tab"
       accessibilityLabel={label}
       accessibilityState={{ selected: isFocused }}
-      style={({ pressed }) => pressed && styles.pressed}>
+      style={({ pressed }) => [stacked && styles.railButton, pressed && styles.pressed]}>
       <ThemedView
         type={isFocused ? 'backgroundSelected' : 'backgroundElement'}
-        style={[styles.tabButtonView, iconOnly && styles.tabButtonIconOnly]}>
+        style={[
+          styles.tabButtonView,
+          iconOnly && styles.tabButtonIconOnly,
+          stacked && styles.railButtonView,
+          stacked && iconOnly && styles.railButtonIconOnly,
+        ]}>
         <SymbolView
           name={icon}
           size={18}
@@ -94,44 +100,44 @@ export function TabButton({
 }
 
 type CustomTabListProps = TabListProps & {
-  placement: 'top' | 'bottom';
+  placement: 'side' | 'bottom';
+  railWidth?: number;
+  showLabels?: boolean;
 };
 
-export function CustomTabList({ placement, ...props }: CustomTabListProps) {
+export function CustomTabList({ placement, railWidth = 0, showLabels = false, ...props }: CustomTabListProps) {
   const scheme = useColorScheme();
   const colors = Colors[scheme];
   const insets = useSafeAreaInsets();
-  const isDesktop = placement === 'top';
+
+  if (placement === 'side') {
+    return (
+      <View
+        {...props}
+        style={[
+          styles.rail,
+          { width: railWidth, backgroundColor: colors.backgroundElement, borderRightColor: colors.backgroundSelected },
+        ]}>
+        <View style={[styles.railBrand, !showLabels && styles.railBrandCompact]}>
+          <ThemedText type="smallBold" style={styles.railBrandText}>
+            {showLabels ? APP_NAME : APP_NAME.split(' ').map((word) => word[0]).join('')}
+          </ThemedText>
+        </View>
+        <View style={styles.railList}>{props.children}</View>
+      </View>
+    );
+  }
 
   return (
     <View
       {...props}
       style={[
         styles.tabListContainer,
-        isDesktop ? styles.tabListTop : styles.tabListBottom,
-        !isDesktop && { paddingBottom: Math.max(insets.bottom, Spacing.two) },
+        styles.tabListBottom,
+        { paddingBottom: Math.max(insets.bottom, Spacing.two) },
       ]}>
       <ThemedView type="backgroundElement" style={styles.innerContainer}>
-        {isDesktop ? (
-          <ThemedText type="smallBold" style={styles.brandText}>
-            {APP_NAME}
-          </ThemedText>
-        ) : null}
-
         {props.children}
-
-        {isDesktop ? (
-          <ExternalLink href="https://docs.expo.dev" asChild>
-            <Pressable style={styles.externalPressable}>
-              <ThemedText type="link">Docs</ThemedText>
-              <SymbolView
-                tintColor={colors.text}
-                name={{ ios: 'arrow.up.right.square', web: 'link' }}
-                size={12}
-              />
-            </Pressable>
-          </ExternalLink>
-        ) : null}
       </ThemedView>
     </View>
   );
@@ -140,9 +146,6 @@ export function CustomTabList({ placement, ...props }: CustomTabListProps) {
 const styles = StyleSheet.create({
   slot: {
     flex: 1,
-  },
-  slotDesktop: {
-    paddingTop: WebTabBarHeight + Spacing.three,
   },
   tabListContainer: {
     position: 'absolute',
@@ -153,10 +156,42 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     zIndex: 10,
   },
-  tabListTop: {
+  rail: {
+    position: 'absolute',
     top: 0,
+    bottom: 0,
     left: 0,
-    paddingTop: Spacing.three,
+    zIndex: 10,
+    borderRightWidth: StyleSheet.hairlineWidth,
+    paddingTop: Spacing.four,
+    paddingHorizontal: Spacing.two,
+    gap: Spacing.four,
+  },
+  railBrand: {
+    paddingHorizontal: Spacing.two,
+  },
+  railBrandCompact: {
+    alignItems: 'center',
+    paddingHorizontal: 0,
+  },
+  railBrandText: {
+    fontSize: 18,
+    letterSpacing: 0.3,
+  },
+  railList: {
+    gap: Spacing.one,
+  },
+  railButton: {
+    alignSelf: 'stretch',
+  },
+  railButtonView: {
+    paddingVertical: Spacing.two + 2,
+    paddingHorizontal: Spacing.three,
+    gap: Spacing.two,
+  },
+  railButtonIconOnly: {
+    justifyContent: 'center',
+    paddingHorizontal: 0,
   },
   tabListBottom: {
     bottom: 0,
@@ -189,12 +224,5 @@ const styles = StyleSheet.create({
   },
   tabButtonIconOnly: {
     paddingHorizontal: Spacing.three,
-  },
-  externalPressable: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: Spacing.one,
-    marginLeft: Spacing.three,
   },
 });

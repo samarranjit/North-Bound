@@ -102,12 +102,14 @@ export const Spacing = {
 } as const;
 
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
-/** The app is designed for phones, so wide browsers get a centered phone-width column. */
+/** Phones, and any browser narrower than the tablet breakpoint, get one centered phone-width column. */
 export const MaxContentWidth = 520;
-/**
- * Width at which the web app would switch to a desktop layout. It is set out of reach on
- * purpose: every browser width gets the phone layout and the bottom tab bar. Lower it to
- * bring a desktop layout back.
- */
-export const DesktopBreakpoint = 100_000;
+/** From this width (iPad portrait and up) the web app swaps the bottom tab bar for a side rail and shows two panes. */
+export const TabletBreakpoint = 768;
+/** From this width (laptops and desktops) the side rail grows labels and content gets more room. */
+export const DesktopBreakpoint = 1100;
+/** The widest the content area gets on a big monitor. */
+export const WideContentWidth = 1180;
+/** Width of the side navigation rail on tablets (icons only) and desktops (icons and labels). */
+export const SideRailWidth = { tablet: 84, desktop: 224 } as const;
 export const WebTabBarHeight = 56;

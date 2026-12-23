@@ -15,6 +15,8 @@ As of 2026-12-20:
 
 - 2026-12-22: Rewrote `README.md` for recruiters (what it is, highlights, stack, architecture, screenshots in `docs/screenshots/`, a "My role" section crediting Jacob Homanics as co-builder of the hackathon version). Removed unused template files (`scripts/reset-project.js` and its npm script, unused components `completion-button`, `hint-row`, `collapsible`, `web-badge`, and template images). Both type-checks pass. Web deploy to Vercel started the same day (see below).
 
+- 2026-12-22: Web layouts for iPad and desktop browsers (not yet visually checked; Chrome tools were unavailable, only type-check and web export were run). From 768 px a left side rail replaces the bottom tab bar; Home shows the road beside a side panel (this week's pins plus top events, courses and internships from the saved planner results); planner cards go into a 2 or 3 column grid; profile is capped at 760 px. Phone layout (below 768 px, and all native builds) is unchanged. Not deployed yet.
+
 ## Self-hosted model (in progress)
 
 - App side: done. `completeChat` in `convex/chatgpt.ts` calls only the self-hosted model (`LLM_BASE_URL`, `LLM_API_KEY`, optional `LLM_MODEL`, default `gemma4:26b`, 170 s timeout). The AI Gateway and OpenAI fallbacks are removed. If the model is unreachable, each feature falls back to unranked listings or default titles.
