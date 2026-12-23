@@ -10,7 +10,6 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { HomeSidePanel } from '@/components/home-side-panel';
 import { RoadmapView } from '@/components/roadmap';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -21,7 +20,6 @@ import {
   MaxContentWidth,
   Spacing,
   WebTabBarHeight,
-  WideContentWidth,
 } from '@/constants/theme';
 import { useBreakpoint } from '@/hooks/use-breakpoint';
 import { useJourneyColors } from '@/hooks/use-journey-colors';
@@ -35,17 +33,13 @@ const USER_SCROLL_GRACE_MS = 1500;
 
 export default function HomeScreen() {
   const colors = useJourneyColors();
-  const { isMobileWeb, mode } = useBreakpoint();
-  // Tablets get the side panel; desktops show just the road, centered.
-  const showPanel = mode === 'tablet';
+  const { isMobileWeb } = useBreakpoint();
   const insets = useSafeAreaInsets();
   const { isAuthenticated } = useConvexAuth();
   const skip = isAuthenticated ? {} : 'skip';
   const user = useQuery(api.users.current, skip);
   const activity = useQuery(api.activity.list, skip);
   const internships = useQuery(api.internships.latest, skip);
-  const events = useQuery(api.analyzer.latest, skip);
-  const courses = useQuery(api.courses.latest, skip);
   const setCompleted = useMutation(api.activity.setCompleted);
   const setGoalDone = useMutation(api.roadmap.setGoalDone);
   const { roadmap, loading, busy, error, retry } = useRoadmap(user, isAuthenticated);
@@ -120,10 +114,9 @@ export default function HomeScreen() {
           styles.scrollContent,
           isMobileWeb && { paddingBottom: WebTabBarHeight + Spacing.three },
         ]}>
-        <SafeAreaView style={[styles.safeArea, showPanel && styles.safeAreaWide]}>
-          <View style={showPanel ? styles.panes : undefined}>
-          <View
-            style={showPanel ? styles.mainPane : styles.mainPhone}
+        <SafeAreaView style={styles.safeArea}>
+                    <View
+            style={styles.mainPane}
             onLayout={(event: LayoutChangeEvent) => {
               paneY.current = event.nativeEvent.layout.y;
               align();
@@ -185,22 +178,6 @@ export default function HomeScreen() {
             </ThemedView>
           )}
           </View>
-          {showPanel ? (
-            <View style={styles.sidePane}>
-              <HomeSidePanel
-                pins={pins}
-                events={(events?.events ?? []).map((e) => ({ id: e.id, name: e.name, url: e.url, meta: e.location }))}
-                courses={(courses?.courses ?? []).map((c) => ({ id: c.id, name: c.name, url: c.url }))}
-                internships={(internships?.listings ?? []).map((l) => ({
-                  id: l.id,
-                  name: l.name,
-                  url: l.url,
-                  meta: [l.company, l.location].filter(Boolean).join(' · '),
-                }))}
-              />
-            </View>
-          ) : null}
-          </View>
         </SafeAreaView>
       </ScrollView>
     </ThemedView>
@@ -225,28 +202,8 @@ const styles = StyleSheet.create({
     width: '100%',
     alignSelf: 'center',
   },
-  safeAreaWide: {
-    maxWidth: WideContentWidth,
-    paddingHorizontal: Spacing.five,
-  },
-  mainPhone: {
-    gap: Spacing.three,
-  },
-  panes: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: Spacing.five,
-  },
   mainPane: {
-    flex: 1.2,
-    maxWidth: MaxContentWidth,
     gap: Spacing.three,
-  },
-  sidePane: {
-    flex: 1,
-    minWidth: 280,
-    paddingTop: Spacing.six,
-    ...({ position: 'sticky', top: Spacing.three } as object),
   },
   blob: {
     position: 'absolute',
