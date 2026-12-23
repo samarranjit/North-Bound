@@ -151,6 +151,59 @@ export default defineSchema({
     response: v.optional(v.string()),
   }).index('by_token', ['tokenIdentifier']),
 
+  /**
+   * One roadmap per student: a short plan from the current term to graduation, written by the
+   * model from the profile (with a plain template as fallback). Terms and dates are decided in
+   * code; the model only writes the words and the goals. Progress is not stored here: event and
+   * course goals count from activityLog inside each term's dates, and doneGoalIds holds the
+   * goals the student ticked by hand.
+   */
+  roadmaps: defineTable({
+    tokenIdentifier: v.string(),
+    profileKey: v.string(),
+    destination: v.string(),
+    summary: v.string(),
+    terms: v.array(
+      v.object({
+        id: v.string(),
+        label: v.string(),
+        startMs: v.number(),
+        endMs: v.number(),
+        title: v.string(),
+        overview: v.string(),
+        goals: v.array(
+          v.object({
+            id: v.string(),
+            kind: v.union(v.literal('event'), v.literal('course'), v.literal('task')),
+            text: v.string(),
+            target: v.number(),
+          }),
+        ),
+      }),
+    ),
+    doneGoalIds: v.array(v.string()),
+    createdAt: v.number(),
+    response: v.optional(v.string()),
+  }).index('by_token', ['tokenIdentifier']),
+
+  /**
+   * What a student set for a given week: events, courses or internships taken from their planner
+   * picks. weekStart is the Monday (UTC) the week began. Done-ness is not stored here; it comes
+   * from activityLog, so ticking an item anywhere counts everywhere.
+   */
+  weekPins: defineTable({
+    tokenIdentifier: v.string(),
+    weekStart: v.number(),
+    kind: v.union(v.literal('event'), v.literal('course'), v.literal('internship')),
+    itemId: v.string(),
+    name: v.string(),
+    url: v.string(),
+    detail: v.optional(v.string()),
+    createdAt: v.number(),
+  })
+    .index('by_token_and_week', ['tokenIdentifier', 'weekStart'])
+    .index('by_token_week_kind_item', ['tokenIdentifier', 'weekStart', 'kind', 'itemId']),
+
   /*
    * The catalog: everything the planner can recommend, fetched from outside sources by scheduled
    * jobs (convex/crons.ts, convex/ingest.ts) and read from here. Rows are never deleted; a row

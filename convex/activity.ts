@@ -164,7 +164,7 @@ async function loadKind(
 }
 
 /** Looks the item up in the student's latest analysis so the client only has to send an id. */
-async function findItem(
+export async function findItem(
   ctx: MutationCtx,
   tokenIdentifier: string,
   kind: ActivityKind,

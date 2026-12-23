@@ -5,6 +5,7 @@ import { PlannerFrame, RefreshButton } from '@/components/planner-frame';
 import { ThemedText } from '@/components/themed-text';
 import { useCompletedItems } from '@/hooks/use-completed-items';
 import { usePlannerLoad } from '@/hooks/use-planner-load';
+import { useWeekPins } from '@/hooks/use-week-pins';
 import { api } from '@convex/_generated/api';
 
 export default function WeeklyEventsScreen() {
@@ -13,6 +14,7 @@ export default function WeeklyEventsScreen() {
   const latest = useQuery(api.analyzer.latest, isAuthenticated ? {} : 'skip');
   const analyzeEvents = useAction(api.analyzer.analyzeEvents);
   const { completedIds, setItemCompleted } = useCompletedItems('event');
+  const { pinnedKeys, setPinned } = useWeekPins();
   const { busy, error, refresh } = usePlannerLoad({
     ready: Boolean(isAuthenticated && user),
     hasLatest: latest === undefined ? undefined : latest !== null,
@@ -54,6 +56,8 @@ export default function WeeklyEventsScreen() {
                 event={event}
                 attended={completedIds.has(event.id)}
                 onAttendedChange={(attended) => setItemCompleted(event.id, attended)}
+                pinned={pinnedKeys.has(`event:${event.id}`)}
+                onPinnedChange={(pinned) => setPinned('event', event.id, pinned)}
               />
             ))
           )}

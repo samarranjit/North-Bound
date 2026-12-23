@@ -43,6 +43,7 @@ const YEARS_UNTIL_GRADUATION: Record<CollegeYear, number> = {
 };
 
 const YEAR_INDEX: Record<CollegeYear, number> = {
+  not_yet: 0,
   first_year: 0,
   second_year: 1,
   third_year: 2,

@@ -69,7 +69,7 @@ flowchart LR
 
 1. Sign in with Privy. Convex verifies the JWT (`convex/auth.config.ts`) and upserts the user (`convex/users.ts`).
 2. Onboarding stores school, year, location, birthday, industry, role, preferred company, and skills.
-3. Home builds a graduation journey from that profile (LLM internship titles when available).
+3. Home shows a roadmap the model writes from that profile: the destination at the top, a plan for each term until graduation, the current term open with its goals and this week's picks, and finished work below. Goals tick off from the activity log or by hand.
 4. Scheduled jobs keep events, YouTube courses and internships in Convex tables. Weekly planner reads from them (fetching only what a new city or role is missing), then ranks the best candidates with the model against the profile and activity log.
 5. Completing an item writes `activityLog`. The next analysis skips those IDs and uses the log as prompt context.
 6. Profile turns logged events, courses, and internships into a resume PDF.
@@ -93,6 +93,7 @@ PRIVY_APP_ID=clxxxxxxxx
 LLM_BASE_URL=https://<your-model-gate>
 LLM_API_KEY=<gate-token>
 LLM_MODEL=gemma4:26b   # optional, this is the default
+LLM_REASONING_EFFORT=  # only for "thinking" models such as muse-glimmer: set to low
 
 # Optional; without it, course search uses YouTube's public search API
 YOUTUBE_API_KEY=
@@ -107,7 +108,7 @@ npx convex env set LLM_API_KEY <gate-token>
 npx convex env set YOUTUBE_API_KEY <youtube-data-api-key>  # optional
 ```
 
-`PRIVY_APP_ID`, `LLM_BASE_URL` and `LLM_API_KEY` are required. Luma, SimplifyJobs, coawp and the job boards are public and need no keys. After a fresh deploy, fill the catalog once with `npx convex run ingest:refreshInternships` (add `--prod` for production); scheduled jobs keep it current after that.
+`PRIVY_APP_ID`, `LLM_BASE_URL` and `LLM_API_KEY` are required. To use `muse-glimmer:latest` instead of gemma, also set `LLM_MODEL muse-glimmer:latest` and `LLM_REASONING_EFFORT low`: its default reasoning takes 80 to 160 seconds, and turning reasoning off makes it return unusable text. Luma, SimplifyJobs, coawp and the job boards are public and need no keys. After a fresh deploy, fill the catalog once with `npx convex run ingest:refreshInternships` (add `--prod` for production); scheduled jobs keep it current after that.
 
 ### Production web (Vercel)
 

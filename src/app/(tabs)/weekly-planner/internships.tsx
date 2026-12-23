@@ -5,6 +5,7 @@ import { PlannerFrame, RefreshButton } from '@/components/planner-frame';
 import { ThemedText } from '@/components/themed-text';
 import { useCompletedItems } from '@/hooks/use-completed-items';
 import { usePlannerLoad } from '@/hooks/use-planner-load';
+import { useWeekPins } from '@/hooks/use-week-pins';
 import { api } from '@convex/_generated/api';
 
 export default function WeeklyInternshipsScreen() {
@@ -13,6 +14,7 @@ export default function WeeklyInternshipsScreen() {
   const latest = useQuery(api.internships.latest, isAuthenticated ? {} : 'skip');
   const recommendInternship = useAction(api.internships.recommendInternship);
   const { completedIds, setItemCompleted } = useCompletedItems('internship');
+  const { pinnedKeys, setPinned } = useWeekPins();
   const { busy, error, refresh } = usePlannerLoad({
     ready: Boolean(isAuthenticated && user),
     hasLatest: latest === undefined ? undefined : latest !== null,
@@ -55,6 +57,8 @@ export default function WeeklyInternshipsScreen() {
                 listing={listing}
                 completed={completedIds.has(listing.id)}
                 onCompletedChange={(completed) => setItemCompleted(listing.id, completed)}
+                pinned={pinnedKeys.has(`internship:${listing.id}`)}
+                onPinnedChange={(pinned) => setPinned('internship', listing.id, pinned)}
               />
             ))
           )}

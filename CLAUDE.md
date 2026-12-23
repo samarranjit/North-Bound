@@ -53,7 +53,7 @@ src/app/            routes (Expo Router)
   _layout.tsx       providers and the auth-guarded stack
   sign-in.tsx
   onboarding.tsx    9-step profile form
-  (tabs)/index.tsx  home: the four-year path
+  (tabs)/index.tsx  home: the roadmap (destination, future terms, current term, finished work)
   (tabs)/weekly-planner/   events, courses, internships
   (tabs)/profile.tsx       goals, activity, resume
   dashboard.tsx     redirects to /
@@ -73,12 +73,14 @@ Import aliases: `@/*` is `src/*`, `@/assets/*` is `assets/*`, `@convex/*` is `co
 
 | File | Contents |
 |---|---|
-| `schema.ts` | Per-user tables: `users`, `eventAnalyses`, `courseAnalyses`, `internshipAnalyses`, `journeyPlans`, `activityLog`. Shared catalog tables: `internshipListings`, `eventListings`, `courseListings`, plus `lumaPlaces` and `ingestRuns` for bookkeeping. |
+| `schema.ts` | Per-user tables: `users`, `eventAnalyses`, `courseAnalyses`, `internshipAnalyses`, `roadmaps`, `activityLog` (and the old `journeyPlans`). Shared catalog tables: `internshipListings`, `eventListings`, `courseListings`, plus `lumaPlaces` and `ingestRuns` for bookkeeping. |
 | `users.ts` | `current`, `store` (upsert on login), `completeOnboarding` |
 | `analyzer.ts` | **Events** recommendations: `latest`, `analyzeEvents` |
 | `courses.ts` | `latest`, `analyzeCourses` |
 | `internships.ts` | `latest`, `recommendInternship` |
-| `journey.ts` | `latest`, `generateTitles` (path titles, with non-AI fallbacks) |
+| `roadmap.ts` | `latest`, `generate` (writes the student's roadmap with the model), `setGoalDone` |
+| `roadmapPlan.ts` | Plain logic for the roadmap: which terms it covers, the fallback plan, the prompt, and merging the model's reply. Testable with `node` (no Convex imports). |
+| `journey.ts` | Old four-year path titles. No longer used by the app (the roadmap replaced it); kept because its table has data. |
 | `activity.ts` | `list`, `setCompleted`, history used by the prompts |
 | `luma.ts`, `youtube.ts`, `internshipSources.ts` | Fetching and parsing from outside sources (plain modules). Add an internship company by adding a line to `BOARDS` in `internshipSources.ts`. Events are also searched by each student's role, field and company (`eventTopics` in `profile.ts`). |
 | `ingest.ts` | Scheduled refresh actions (`"use node"`, actions only) and the `ensure*` actions the recommenders call |
@@ -116,16 +118,15 @@ The catalog is filled by `crons.ts` (daily internships, 12-hourly events and cou
 Change both sides together:
 
 - Option values and labels: `src/constants/onboarding.ts` and `convex/profile.ts` (also the role and industry keyword lists in `convex/catalog.ts`).
-- Path cache key: `journeyProfileKey` in `src/constants/journey.ts` must match `profileKey` in `convex/journey.ts`, or titles never display.
+- Roadmap cache key: `roadmapProfileKey` in `src/hooks/use-roadmap.ts` must match `roadmapProfileKey` in `convex/roadmap.ts`, or the roadmap is regenerated on every visit.
 - Onboarding requirements: `isOnboardingComplete` and `completeOnboarding`.
-- Fallback internship titles: `src/constants/journey.ts` and `convex/journey.ts`.
 
 ## Environment variables
 
 | Where | Variables |
 |---|---|
 | `.env.local` (built into the app) | `EXPO_PUBLIC_CONVEX_URL`, `EXPO_PUBLIC_PRIVY_APP_ID`, `EXPO_PUBLIC_PRIVY_CLIENT_ID` |
-| Convex deployment (`npx convex env set`) | `PRIVY_APP_ID`, `LLM_BASE_URL` and `LLM_API_KEY` (self-hosted model), and optionally `LLM_MODEL`, `YOUTUBE_API_KEY` |
+| Convex deployment (`npx convex env set`) | `PRIVY_APP_ID`, `LLM_BASE_URL` and `LLM_API_KEY` (self-hosted model), and optionally `LLM_MODEL` (default `gemma4:26b`), `LLM_REASONING_EFFORT`, `YOUTUBE_API_KEY` |
 
 - Never commit `.env.local` or print its values. Anything prefixed `EXPO_PUBLIC_` is visible to users.
 - Development and production Convex deployments have separate data and variables. Production uses `npx convex deploy`.

@@ -15,7 +15,10 @@ const LOCAL_TIMEOUT_MS = 170_000;
 
 /**
  * Asks the self-hosted model (Ollama behind the token gate on the lab server) and nothing else.
- * Needs LLM_BASE_URL and LLM_API_KEY on the Convex deployment; LLM_MODEL is optional.
+ * Needs LLM_BASE_URL and LLM_API_KEY on the Convex deployment. LLM_MODEL picks the model
+ * (default gemma4:26b). LLM_REASONING_EFFORT (low, medium or high) is for "thinking" models such
+ * as muse-glimmer, which are far too slow at their default setting and unusable with reasoning
+ * switched off; leave it unset for models that do not think.
  * Callers already return a usable non-AI result when this throws.
  */
 export async function completeChat(messages: ChatMessage[], temperature = 0.4) {
@@ -34,6 +37,7 @@ export async function completeChat(messages: ChatMessage[], temperature = 0.4) {
     messages,
     temperature,
     LOCAL_TIMEOUT_MS,
+    process.env.LLM_REASONING_EFFORT?.trim() || undefined,
   );
 }
 
@@ -116,6 +120,7 @@ async function requestChatCompletion(
   messages: ChatMessage[],
   temperature: number,
   timeoutMs?: number,
+  reasoningEffort?: string,
 ) {
   const controller = new AbortController();
   const timer = timeoutMs ? setTimeout(() => controller.abort(), timeoutMs) : undefined;
@@ -131,6 +136,7 @@ async function requestChatCompletion(
       body: JSON.stringify({
         model,
         temperature,
+        ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {}),
         response_format: { type: 'json_object' },
         messages,
       }),

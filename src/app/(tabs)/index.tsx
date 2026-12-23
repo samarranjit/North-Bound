@@ -1,20 +1,19 @@
-import { useConvexAuth, useQuery } from 'convex/react';
+import { useConvexAuth, useMutation, useQuery } from 'convex/react';
 import { useRef } from 'react';
 import {
   ScrollView,
   StyleSheet,
   View,
+  type LayoutChangeEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { JourneyPath } from '@/components/journey-path';
-import { PlannerPreview } from '@/components/planner-preview';
+import { RoadmapView } from '@/components/roadmap';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { buildJourney } from '@/constants/journey';
-import type { CollegeYear } from '@/constants/onboarding';
+import { AppButton } from '@/components/ui/app-button';
 import {
   BottomTabInset,
   Fonts,
@@ -24,90 +23,75 @@ import {
 } from '@/constants/theme';
 import { useBreakpoint } from '@/hooks/use-breakpoint';
 import { useJourneyColors } from '@/hooks/use-journey-colors';
-import { useJourneyTitles } from '@/hooks/use-journey-titles';
+import { useRoadmap } from '@/hooks/use-roadmap';
+import { useWeekPins } from '@/hooks/use-week-pins';
+import { type Highlight } from '@/lib/roadmap-progress';
 import { api } from '@convex/_generated/api';
+
+/** After this long without the student scrolling, a layout change may still re-center the view. */
+const USER_SCROLL_GRACE_MS = 1500;
 
 export default function HomeScreen() {
   const colors = useJourneyColors();
   const { isMobileWeb } = useBreakpoint();
+  const insets = useSafeAreaInsets();
   const { isAuthenticated } = useConvexAuth();
-  const user = useQuery(api.users.current, isAuthenticated ? {} : 'skip');
-  const profile = user
-    ? {
-        collegeYear: user.collegeYear as CollegeYear | undefined,
-        city: user.city,
-        state: user.state,
-        country: user.country,
-        industryInterest: user.industryInterest,
-        roleInterest: user.roleInterest,
-        preferredCompany: user.preferredCompany,
-      }
-    : null;
-  const titles = useJourneyTitles(profile, isAuthenticated);
-  const { goal, milestones } = buildJourney(profile, { titles });
+  const skip = isAuthenticated ? {} : 'skip';
+  const user = useQuery(api.users.current, skip);
+  const activity = useQuery(api.activity.list, skip);
+  const internships = useQuery(api.internships.latest, skip);
+  const setCompleted = useMutation(api.activity.setCompleted);
+  const setGoalDone = useMutation(api.roadmap.setGoalDone);
+  const { roadmap, loading, busy, error, retry } = useRoadmap(user, isAuthenticated);
 
-  const current = milestones.find((milestone) => milestone.status === 'current');
-  const next = milestones.find((milestone) => milestone.status === 'upcoming');
+  // What the student set for this week. Internships are a goal for the whole term, not a weekly pin.
+  const { pins: weekPins, pinSuggestions } = useWeekPins();
+  const pins: Highlight[] = (weekPins ?? [])
+    .filter((pin) => pin.kind !== 'internship')
+    .map((pin) => ({ kind: pin.kind, id: pin.itemId, name: pin.name, url: pin.url, meta: pin.detail }));
+  const internshipCount = internships?.listings?.length ?? 0;
+
+  // Open on the current term, centered. Stops once the student scrolls on their own.
   const scrollRef = useRef<ScrollView>(null);
-  const currentAnchorRef = useRef<View>(null);
-  const scrollY = useRef(0);
-  const alignedKey = useRef<string | null>(null);
-  const alignAttempts = useRef(0);
-  const currentKey = current?.id ?? 'none';
-  const trackedKey = useRef(currentKey);
+  const viewportHeight = useRef(0);
+  const rootY = useRef(0);
+  const current = useRef<{ y: number; height: number } | null>(null);
+  const alignedAt = useRef(0);
+  const lastY = useRef(0);
+  const userScrolled = useRef(false);
 
-  if (trackedKey.current !== currentKey) {
-    trackedKey.current = currentKey;
-    alignedKey.current = null;
-    alignAttempts.current = 0;
-  }
+  const align = () => {
+    const target = current.current;
+    if (!target || viewportHeight.current === 0 || userScrolled.current) {
+      return;
+    }
 
-  const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    scrollY.current = event.nativeEvent.contentOffset.y;
+    // The scroll view runs under the status bar and the tab bar, so only the space between them
+    // counts as visible.
+    const topCover = insets.top;
+    const bottomCover = insets.bottom + BottomTabInset;
+    const visible = viewportHeight.current - topCover - bottomCover;
+    const top = rootY.current + target.y;
+    const room = visible - target.height;
+    const y = room >= 48 ? top - topCover - room / 2 : top - topCover - Spacing.three;
+    alignedAt.current = Date.now();
+    scrollRef.current?.scrollTo({ y: Math.max(0, y), animated: false });
   };
 
-  const scrollToCurrent = () => {
-    if (alignedKey.current === currentKey || alignAttempts.current > 12) {
-      return;
+  const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const y = event.nativeEvent.contentOffset.y;
+    const settled = Date.now() - alignedAt.current > USER_SCROLL_GRACE_MS;
+    if (settled && Math.abs(y - lastY.current) > 4) {
+      userScrolled.current = true;
     }
+    lastY.current = y;
+  };
 
-    const anchor = currentAnchorRef.current;
-    const scroll = scrollRef.current;
-    if (!anchor || !scroll) {
-      return;
-    }
-
-    requestAnimationFrame(() => {
-      if (typeof anchor.measureInWindow !== 'function' || typeof scroll.measureInWindow !== 'function') {
-        return;
-      }
-
-      try {
-        anchor.measureInWindow((_ax, ay, _aw, ah) => {
-          if (ah < 1) {
-            return;
-          }
-
-          scroll.measureInWindow((_sx, sy, _sw, sh) => {
-            if (sh < 1) {
-              return;
-            }
-
-            const delta = ay + ah / 2 - (sy + sh / 2);
-            const nextY = Math.max(0, scrollY.current + delta);
-            if (Math.abs(delta) < 24 || Math.abs(nextY - scrollY.current) < 2) {
-              alignedKey.current = currentKey;
-              return;
-            }
-
-            alignAttempts.current += 1;
-            scroll.scrollTo({ y: nextY, animated: false });
-          });
-        });
-      } catch {
-        alignedKey.current = currentKey;
-      }
-    });
+  const togglePin = (highlight: Highlight, completed: boolean) => {
+    void setCompleted({ kind: highlight.kind, itemId: highlight.id, completed }).catch(() => {});
+  };
+  const toggleGoal = (goalId: string, done: boolean) => {
+    void setGoalDone({ goalId, done }).catch(() => {});
   };
 
   return (
@@ -117,9 +101,14 @@ export default function HomeScreen() {
 
       <ScrollView
         ref={scrollRef}
+        onLayout={(event: LayoutChangeEvent) => {
+          viewportHeight.current = event.nativeEvent.layout.height;
+          align();
+        }}
+        onContentSizeChange={align}
         onScroll={onScroll}
-        scrollEventThrottle={16}
-        onContentSizeChange={scrollToCurrent}
+        scrollEventThrottle={32}
+        showsVerticalScrollIndicator={false}
         contentContainerStyle={[
           styles.scrollContent,
           isMobileWeb && { paddingBottom: WebTabBarHeight + Spacing.three },
@@ -127,39 +116,60 @@ export default function HomeScreen() {
         <SafeAreaView style={styles.safeArea}>
           <View style={styles.header}>
             <ThemedText type="code" themeColor="textSecondary" style={styles.eyebrow}>
-              Dashboard
+              Roadmap
             </ThemedText>
             <ThemedText type="subtitle" style={{ fontFamily: Fonts.serif }}>
               Your path
             </ThemedText>
+            {roadmap?.summary ? (
+              <ThemedText type="small" themeColor="textSecondary" style={styles.summary}>
+                {roadmap.summary}
+              </ThemedText>
+            ) : null}
+            {roadmap && busy ? (
+              <ThemedText type="small" themeColor="textSecondary">
+                Updating your roadmap…
+              </ThemedText>
+            ) : null}
           </View>
 
-          <ThemedView type="backgroundElement" style={styles.progressCard}>
-            <ThemedText type="smallBold">Four-year internships</ThemedText>
-            {current ? (
+          {roadmap ? (
+            <View
+              onLayout={(event: LayoutChangeEvent) => {
+                rootY.current = event.nativeEvent.layout.y;
+                align();
+              }}>
+              <RoadmapView
+                roadmap={roadmap}
+                activity={activity}
+                pins={pins}
+                internshipCount={internshipCount}
+                onToggleGoal={toggleGoal}
+                onTogglePin={togglePin}
+                onUseSuggestions={pinSuggestions}
+                onCurrentLayout={(y, height) => {
+                  current.current = { y, height };
+                  align();
+                }}
+              />
+            </View>
+          ) : loading ? (
+            <ThemedView type="backgroundElement" style={styles.notice}>
+              <ThemedText type="smallBold">Building your roadmap…</ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
-                This year: {current.title}
+                We are turning your profile into a plan from this term to graduation. The first one
+                takes up to a minute.
               </ThemedText>
-            ) : (
+            </ThemedView>
+          ) : (
+            <ThemedView type="backgroundElement" style={styles.notice}>
+              <ThemedText type="smallBold">We could not build your roadmap</ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
-                Internship years complete · full-time goal is next
+                {error ?? 'Something went wrong.'}
               </ThemedText>
-            )}
-            {next && (
-              <ThemedText type="small" themeColor="textSecondary">
-                Next: {next.title} · {next.timeframe}
-              </ThemedText>
-            )}
-          </ThemedView>
-
-          <JourneyPath
-            goal={goal}
-            milestones={milestones}
-            currentAnchorRef={currentAnchorRef}
-            onCurrentLayout={scrollToCurrent}
-          />
-
-          <PlannerPreview />
+              <AppButton label="Try again" onPress={retry} />
+            </ThemedView>
+          )}
         </SafeAreaView>
       </ScrollView>
     </ThemedView>
@@ -207,9 +217,13 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     letterSpacing: 1.5,
   },
-  progressCard: {
-    gap: Spacing.one,
+  summary: {
+    fontSize: 15,
+    lineHeight: 22,
+  },
+  notice: {
+    gap: Spacing.two,
     padding: Spacing.three,
-    borderRadius: Spacing.three,
+    borderRadius: 16,
   },
 });

@@ -7,8 +7,11 @@ import { ExternalLink } from '@/components/external-link';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
+import { useJourneyColors } from '@/hooks/use-journey-colors';
 import { useTheme } from '@/hooks/use-theme';
 
+const PIN_ON_ICON = { ios: 'pin.fill', android: 'push_pin', web: 'push_pin' } as const;
+const PIN_OFF_ICON = { ios: 'pin', android: 'push_pin', web: 'push_pin' } as const;
 const OPEN_ICON = { ios: 'arrow.up.right.square', android: 'open_in_new', web: 'open_in_new' } as const;
 const DONE_ICON = { ios: 'checkmark.circle.fill', android: 'check_circle', web: 'check_circle' } as const;
 const TODO_ICON = {
@@ -21,6 +24,8 @@ export function EventCard({
   event,
   attended,
   onAttendedChange,
+  pinned,
+  onPinnedChange,
 }: {
   event: {
     id: string;
@@ -33,6 +38,8 @@ export function EventCard({
   };
   attended: boolean;
   onAttendedChange: (attended: boolean) => Promise<unknown>;
+  pinned?: boolean;
+  onPinnedChange?: (pinned: boolean) => Promise<unknown>;
 }) {
   return (
     <ThemedView type="backgroundElement" style={[styles.card, attended && styles.doneCard]}>
@@ -51,6 +58,8 @@ export function EventCard({
             todoLabel="I went to this event"
             doneLabel="Attended, tap to undo"
             onDoneChange={onAttendedChange}
+            pinned={pinned}
+            onPinnedChange={onPinnedChange}
           />
         </View>
         {formatWhen(event.startAt, event.timezone) ? (
@@ -72,6 +81,8 @@ export function CourseCard({
   course,
   completed,
   onCompletedChange,
+  pinned,
+  onPinnedChange,
 }: {
   course: {
     id: string;
@@ -85,6 +96,8 @@ export function CourseCard({
   };
   completed: boolean;
   onCompletedChange: (completed: boolean) => Promise<unknown>;
+  pinned?: boolean;
+  onPinnedChange?: (pinned: boolean) => Promise<unknown>;
 }) {
   const meta = [
     course.kind === 'playlist' ? 'Playlist' : course.kind === 'video' ? 'Video' : null,
@@ -111,6 +124,8 @@ export function CourseCard({
             todoLabel="I completed this course"
             doneLabel="Completed, tap to undo"
             onDoneChange={onCompletedChange}
+            pinned={pinned}
+            onPinnedChange={onPinnedChange}
           />
         </View>
         {meta ? (
@@ -127,6 +142,8 @@ export function ListingCard({
   listing,
   completed,
   onCompletedChange,
+  pinned,
+  onPinnedChange,
 }: {
   listing: {
     id: string;
@@ -140,6 +157,8 @@ export function ListingCard({
   };
   completed?: boolean;
   onCompletedChange?: (completed: boolean) => Promise<unknown>;
+  pinned?: boolean;
+  onPinnedChange?: (pinned: boolean) => Promise<unknown>;
 }) {
   const meta = [
     listing.company,
@@ -165,6 +184,8 @@ export function ListingCard({
             todoLabel={onCompletedChange ? 'I completed this internship' : undefined}
             doneLabel={onCompletedChange ? 'Completed, tap to undo' : undefined}
             onDoneChange={onCompletedChange}
+            pinned={pinned}
+            onPinnedChange={onPinnedChange}
           />
         </View>
         {meta ? (
@@ -184,6 +205,8 @@ function CardActions({
   todoLabel,
   doneLabel,
   onDoneChange,
+  pinned,
+  onPinnedChange,
 }: {
   url: string;
   openLabel: string;
@@ -191,9 +214,13 @@ function CardActions({
   todoLabel?: string;
   doneLabel?: string;
   onDoneChange?: (done: boolean) => Promise<unknown>;
+  pinned?: boolean;
+  onPinnedChange?: (pinned: boolean) => Promise<unknown>;
 }) {
   const theme = useTheme();
+  const colors = useJourneyColors();
   const [pending, setPending] = useState(false);
+  const [pinPending, setPinPending] = useState(false);
 
   return (
     <View style={styles.actions}>
@@ -205,6 +232,25 @@ function CardActions({
           <SymbolView name={OPEN_ICON} size={18} tintColor={theme.text} />
         </Pressable>
       </ExternalLink>
+      {onPinnedChange ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={pinned ? 'Remove from this week' : 'Set for this week'}
+          disabled={pinPending}
+          style={({ pressed }) => [styles.iconButton, pressed && styles.pressed, pinPending && styles.disabled]}
+          onPress={() => {
+            setPinPending(true);
+            void onPinnedChange(!pinned).finally(() => {
+              setPinPending(false);
+            });
+          }}>
+          <SymbolView
+            name={pinned ? PIN_ON_ICON : PIN_OFF_ICON}
+            size={18}
+            tintColor={pinned ? colors.accent : theme.text}
+          />
+        </Pressable>
+      ) : null}
       {onDoneChange && todoLabel && doneLabel ? (
         <Pressable
           accessibilityRole="button"
